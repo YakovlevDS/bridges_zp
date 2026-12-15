@@ -33,10 +33,12 @@ HEADERS = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/
 from urllib.parse import quote
 PROXY_URL = os.environ.get("PROXY_URL", "")
 PROXY_KEY = os.environ.get("PROXY_KEY", "")
+_proxy_dead = False   # після першого 401/403 від проксі (невірний ключ/домен не дозволено) далі ходимо напряму
 
 
 def get(url):
-    if PROXY_URL:
+    global _proxy_dead
+    if PROXY_URL and not _proxy_dead:
         try:
             r = requests.get(f"{PROXY_URL}?key={PROXY_KEY}&url={quote(url, safe='')}", timeout=30)
             r.raise_for_status()
@@ -44,6 +46,9 @@ def get(url):
                 return r.text
         except Exception as e:
             print("::warning::proxy", url, e)
+            if any(c in str(e) for c in ("401", "403")):
+                _proxy_dead = True
+                print("::warning::проксі відхиляє запити (401/403) - перевірте PROXY_KEY; далі напряму")
     r = requests.get(url, headers=HEADERS, timeout=20)
     r.raise_for_status()
     return r.text
@@ -76,10 +81,17 @@ def _tg_page(ch, before=None):
 
 
 def from_telegram(ch, pages=4):
-    """t.me/s віддає ~20 останніх дописів; ОВА під час атак постить дуже часто, тому читаємо кілька сторінок назад."""
+    """t.me/s віддає ~20 останніх дописів; ОВА під час атак постить дуже часто, тому читаємо кілька сторінок назад.
+    Помилка на 2-й і далі сторінках не відкидає вже отримане."""
     out, before = [], None
-    for _ in range(pages):
-        got, before = _tg_page(ch, before)
+    for i in range(pages):
+        try:
+            got, before = _tg_page(ch, before)
+        except Exception as e:
+            if i == 0:
+                raise
+            print(f"::warning::tg @{ch}: сторінка {i + 1} не завантажилась ({e}), беремо що є")
+            break
         out += got
         if not got or before is None:
             break
