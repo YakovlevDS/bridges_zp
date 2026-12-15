@@ -14,8 +14,11 @@ OBJECTS = [  # id, назва, regexp у тексті
     ("arch", "Арковий міст", r"арков|арочн"),
     ("balka", "Балковий міст", r"балков"),
 ]
-TELEGRAM = ["zoda_gov_ua"]               # імена публічних каналів без @ — додавайте свої
+TELEGRAM = ["zoda_gov_ua", "patrolpolicezp"]  # імена публічних каналів без @ — додавайте свої
 WEB = ["https://zp.gov.ua/news"]         # сторінки новин
+# запасне джерело без Telegram: заголовки новин із Google News RSS (працює, коли t.me не віддається з IP GitHub)
+RSS = ["https://news.google.com/rss/search?q=" + q + "&hl=uk&gl=UA&ceid=UA:uk" for q in (
+    "Запоріжжя+міст+перекрито+when:1d", "Запоріжжя+гребля+ДніпроГЕС+рух+when:1d", "Запоріжжя+мости+відновлено+рух+when:1d")]
 OUT = "data/bridges.json"
 KEEP_DAYS = 3
 TZ = ZoneInfo("Europe/Kyiv")
@@ -88,7 +91,7 @@ def from_web(page):
     soup = BeautifulSoup(get(page), "html.parser")
     links = []
     for a in soup.find_all("a", href=True):
-        if re.search(r"міст|гребл", a.get_text(), re.I):
+        if re.search(r"\bміст\b|\bмост\w*|гребл\w*|дніпрогес", a.get_text(), re.I):  # не "Місто" (місто = city)
             u = urljoin(page, a["href"])
             if u not in links:
                 links.append(u)
@@ -167,6 +170,22 @@ def classify(msg):
     return ev
 
 
+def from_rss(url):
+    import xml.etree.ElementTree as ET
+    from email.utils import parsedate_to_datetime
+    out = []
+    for it in ET.fromstring(get(url).encode("utf-8")).iter("item"):
+        title = (it.findtext("title") or "").strip()
+        pub = it.findtext("pubDate")
+        if not (title and pub):
+            continue
+        src = (it.findtext("source") or "news").strip()
+        title = re.sub(r"\s+[-–—]\s+" + re.escape(src) + r"\s*$", "", title)   # прибрати " - Видання"
+        ts = parsedate_to_datetime(pub).astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+        out.append({"text": title, "ts": ts, "url": it.findtext("link"), "src": src})
+    return out
+
+
 def load_prev():
     try:
         return json.load(open(OUT, encoding="utf-8"))
@@ -195,19 +214,21 @@ def notify(prev, objects):
 
 def main():
     prev = load_prev()
-    msgs = []
-    for ch in TELEGRAM:
+    msgs, diag = [], []
+
+    def run(kind, name, fn):
         try:
-            got = from_telegram(ch); msgs += got
-            print(f"tg @{ch}: повідомлень {len(got)}, найновіше {max((m['ts'] for m in got), default='-')}")
+            got = fn(); msgs.extend(got)
+            newest = max((m["ts"] for m in got), default=None)
+            diag.append({"src": name, "ok": True, "n": len(got), "newest": newest})
+            print(f"{kind} {name}: повідомлень {len(got)}, найновіше {newest or '-'}")
         except Exception as e:
-            print(f"::warning::tg {ch}: {e}")
-    for p in WEB:
-        try:
-            got = from_web(p); msgs += got
-            print(f"web {p}: статей {len(got)}, найновіша {max((m['ts'] for m in got), default='-')}")
-        except Exception as e:
-            print(f"::warning::web {p}: {e}")
+            diag.append({"src": name, "ok": False, "n": 0, "err": str(e)[:120]})
+            print(f"::warning::{kind} {name}: {e}")
+
+    for ch in TELEGRAM: run("tg", "@" + ch, lambda ch=ch: from_telegram(ch))
+    for p in WEB: run("web", p, lambda p=p: from_web(p))
+    for u in RSS: run("rss", "google-news", lambda u=u: from_rss(u))
     if not msgs:
         print("::error::жодне джерело не повернуло повідомлень - статус не оновлено")
     elif not any(classify(m) for m in msgs):
@@ -226,7 +247,7 @@ def main():
                         "src": last["src"] if last else None})
     notify(prev, objects)
     os.makedirs("data", exist_ok=True)
-    json.dump({"generated": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"), "objects": objects, "events": events},
+    json.dump({"generated": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"), "objects": objects, "events": events, "sources": diag},
               open(OUT, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
     print("події:", len(events))
 
