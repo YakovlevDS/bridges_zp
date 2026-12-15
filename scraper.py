@@ -27,7 +27,7 @@ HEADERS = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/
            "Accept-Language": "uk-UA,uk;q=0.9"}
 
 
-dfrom urllib.parse import quote
+from urllib.parse import quote
 PROXY_URL = os.environ.get("PROXY_URL", "")
 PROXY_KEY = os.environ.get("PROXY_KEY", "")
 
