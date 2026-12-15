@@ -1,0 +1,117 @@
+diff --git a/.github/workflows/deploy.yml b/.github/workflows/deploy.yml
+index 8726c4b..8637952 100644
+--- a/.github/workflows/deploy.yml
++++ b/.github/workflows/deploy.yml
+@@ -1,6 +1,8 @@
+ name: Scraper and Deploy
+ 
+ on:
++  push:
++    branches: [main]
+   schedule:
+     - cron: '*/10 * * * *'
+   workflow_dispatch:
+diff --git a/index.html b/index.html
+index f84a6ac..cdafb4f 100644
+--- a/index.html
++++ b/index.html
+@@ -130,7 +130,8 @@
+                     const b = el('li', 'ev'); b.append(el('time', null, fmt.format(new Date(e.ts)) + ' · ' + e.src), e.text + ' ');
+                     if (e.url) b.append(link(e.url, 'відкрити')); feed.append(b);
+                 }
+-                $('upd').textContent = d.generated ? 'Оновлено ' + ago(d.generated) : 'Очікуємо перший запуск';
++                const stale = d.generated && (Date.now() - new Date(d.generated)) > 45 * 6e4;
++                $('upd').textContent = d.generated ? (stale ? '⚠️ Дані застаріли · оновлено ' : 'Оновлено ') + ago(d.generated) : 'Очікуємо перший запуск';
+             } catch (err) { $('upd').textContent = 'Не вдалося завантажити дані'; }
+         }
+         function applyTheme(t) { document.documentElement.dataset.theme = t; document.querySelector('meta[name=theme-color]').content = t === 'dark' ? '#0f172a' : '#f8fafc'; }
+diff --git a/scraper.py b/scraper.py
+index f2209d1..cadbf01 100644
+--- a/scraper.py
++++ b/scraper.py
+@@ -79,20 +79,40 @@ def from_web(page):
+     return out
+ 
+ 
++RX_SKIP = re.compile(r"об.?їзд|об.?їха|вантаж|маршрут", re.I)
++RX_STATES = [  # (стан, regexp) - береться той, що зустрічається в реченні ОСТАННІМ
++    ("partial", re.compile(r"частков\w*|обмежен\w*|односмуг\w*", re.I)),
++    ("open", re.compile(r"відновлен[оі]|відновил\w*|відкрит[оі]\b|відкрили|запущен\w*|дозволен\w*|рух\s+є", re.I)),
++    ("closed", re.compile(r"перекрит[оі]\b|перекрил\w*|закрит[оі]\b|закрил\w*|заборонен\w*|призупинен\w*|не\s+рухається", re.I)),
++]
++
++
++def state_of(s):
++    best, pos = None, -1
++    for st, rx in RX_STATES:
++        for m in rx.finditer(s):
++            if m.end() > pos:
++                best, pos = st, m.end()
++    return best
++
++
++def objects_in(s):
++    return [oid for oid, _, rx in OBJECTS if re.search(rx, s, re.I)]
++
++
+ def classify(msg):
+-    """Кожне речення -> (об'єкт, стан). Речення про об'їзд і вантажівки пропускаємо."""
++    """Кожне речення -> (об'єкт, стан). Якщо в реченні немає назви мосту - беремо з усього повідомлення."""
++    text = msg["text"]
++    all_objs = objects_in(text)
+     ev = []
+-    for s in (x.strip() for x in re.split(r"[.!\n]+", msg["text"])):
+-        if not s or re.search(r"об.?їзд|об.?їха|вантаж|маршрут", s, re.I):
++    for s in (x.strip() for x in re.split(r"(?<=[.!?])\s+|\n+", text)):
++        if not s or RX_SKIP.search(s):
++            continue
++        st = state_of(s)
++        if not st:
+             continue
+-        if re.search(r"частков", s, re.I): st = "partial"
+-        elif re.search(r"відновлен[оі]|відновили|відкрит[оі]|запущен|дозволен", s, re.I): st = "open"
+-        elif re.search(r"перекрит|закрит|заборонен|призупинен", s, re.I): st = "closed"
+-        elif re.search(r"обмежен", s, re.I): st = "partial"
+-        else: continue
+-        for oid, _, rx in OBJECTS:
+-            if re.search(rx, s, re.I):
+-                ev.append({"obj": oid, "state": st, "ts": msg["ts"], "text": s[:200], "url": msg["url"], "src": msg["src"]})
++        for oid in objects_in(s) or all_objs:
++            ev.append({"obj": oid, "state": st, "ts": msg["ts"], "text": s[:200], "url": msg["url"], "src": msg["src"]})
+     return ev
+ 
+ 
+@@ -126,11 +146,19 @@ def main():
+     prev = load_prev()
+     msgs = []
+     for ch in TELEGRAM:
+-        try: msgs += from_telegram(ch)
+-        except Exception as e: print("tg", ch, e)
++        try:
++            got = from_telegram(ch); msgs += got
++            print(f"tg @{ch}: повідомлень {len(got)}, найновіше {max((m['ts'] for m in got), default='-')}")
++        except Exception as e:
++            print(f"::warning::tg {ch}: {e}")
+     for p in WEB:
+-        try: msgs += from_web(p)
+-        except Exception as e: print("web", p, e)
++        try:
++            got = from_web(p); msgs += got
++            print(f"web {p}: статей {len(got)}, найновіша {max((m['ts'] for m in got), default='-')}")
++        except Exception as e:
++            print(f"::warning::web {p}: {e}")
++    if not msgs:
++        print("::error::жодне джерело не повернуло повідомлень - статус не оновлено")
+     cutoff = (datetime.now(timezone.utc) - timedelta(days=KEEP_DAYS)).strftime("%Y-%m-%dT%H:%M:%SZ")
+     pool = {}
+     for e in prev.get("events", []) + [e for m in msgs for e in classify(m)]:
+diff --git a/sw.js b/sw.js
+index 7b9e28c..2e1ec33 100644
+--- a/sw.js
++++ b/sw.js
+@@ -1,4 +1,4 @@
+-const CACHE = 'bridges-v1';
++const CACHE = 'bridges-v2';
+ const SHELL = ['./', 'index.html', 'bg.webp', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png'];
+ self.addEventListener('install', e => e.waitUntil(
+   caches.open(CACHE).then(c => Promise.all(SHELL.map(u => c.add(u).catch(() => null)))).then(() => self.skipWaiting())));

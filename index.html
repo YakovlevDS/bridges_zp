@@ -130,7 +130,8 @@
                     const b = el('li', 'ev'); b.append(el('time', null, fmt.format(new Date(e.ts)) + ' · ' + e.src), e.text + ' ');
                     if (e.url) b.append(link(e.url, 'відкрити')); feed.append(b);
                 }
-                $('upd').textContent = d.generated ? 'Оновлено ' + ago(d.generated) : 'Очікуємо перший запуск';
+                const stale = d.generated && (Date.now() - new Date(d.generated)) > 45 * 6e4;
+                $('upd').textContent = d.generated ? (stale ? '⚠️ Дані застаріли · оновлено ' : 'Оновлено ') + ago(d.generated) : 'Очікуємо перший запуск';
             } catch (err) { $('upd').textContent = 'Не вдалося завантажити дані'; }
         }
         function applyTheme(t) { document.documentElement.dataset.theme = t; document.querySelector('meta[name=theme-color]').content = t === 'dark' ? '#0f172a' : '#f8fafc'; }

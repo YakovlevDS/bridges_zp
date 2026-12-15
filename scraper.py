@@ -79,20 +79,40 @@ def from_web(page):
     return out
 
 
+RX_SKIP = re.compile(r"об.?їзд|об.?їха|вантаж|маршрут", re.I)
+RX_STATES = [  # (стан, regexp) - береться той, що зустрічається в реченні ОСТАННІМ
+    ("partial", re.compile(r"частков\w*|обмежен\w*|односмуг\w*", re.I)),
+    ("open", re.compile(r"відновлен[оі]|відновил\w*|відкрит[оі]\b|відкрили|запущен\w*|дозволен\w*|рух\s+є", re.I)),
+    ("closed", re.compile(r"перекрит[оі]\b|перекрил\w*|закрит[оі]\b|закрил\w*|заборонен\w*|призупинен\w*|не\s+рухається", re.I)),
+]
+
+
+def state_of(s):
+    best, pos = None, -1
+    for st, rx in RX_STATES:
+        for m in rx.finditer(s):
+            if m.end() > pos:
+                best, pos = st, m.end()
+    return best
+
+
+def objects_in(s):
+    return [oid for oid, _, rx in OBJECTS if re.search(rx, s, re.I)]
+
+
 def classify(msg):
-    """Кожне речення -> (об'єкт, стан). Речення про об'їзд і вантажівки пропускаємо."""
+    """Кожне речення -> (об'єкт, стан). Якщо в реченні немає назви мосту - беремо з усього повідомлення."""
+    text = msg["text"]
+    all_objs = objects_in(text)
     ev = []
-    for s in (x.strip() for x in re.split(r"[.!\n]+", msg["text"])):
-        if not s or re.search(r"об.?їзд|об.?їха|вантаж|маршрут", s, re.I):
+    for s in (x.strip() for x in re.split(r"(?<=[.!?])\s+|\n+", text)):
+        if not s or RX_SKIP.search(s):
             continue
-        if re.search(r"частков", s, re.I): st = "partial"
-        elif re.search(r"відновлен[оі]|відновили|відкрит[оі]|запущен|дозволен", s, re.I): st = "open"
-        elif re.search(r"перекрит|закрит|заборонен|призупинен", s, re.I): st = "closed"
-        elif re.search(r"обмежен", s, re.I): st = "partial"
-        else: continue
-        for oid, _, rx in OBJECTS:
-            if re.search(rx, s, re.I):
-                ev.append({"obj": oid, "state": st, "ts": msg["ts"], "text": s[:200], "url": msg["url"], "src": msg["src"]})
+        st = state_of(s)
+        if not st:
+            continue
+        for oid in objects_in(s) or all_objs:
+            ev.append({"obj": oid, "state": st, "ts": msg["ts"], "text": s[:200], "url": msg["url"], "src": msg["src"]})
     return ev
 
 
@@ -126,11 +146,19 @@ def main():
     prev = load_prev()
     msgs = []
     for ch in TELEGRAM:
-        try: msgs += from_telegram(ch)
-        except Exception as e: print("tg", ch, e)
+        try:
+            got = from_telegram(ch); msgs += got
+            print(f"tg @{ch}: повідомлень {len(got)}, найновіше {max((m['ts'] for m in got), default='-')}")
+        except Exception as e:
+            print(f"::warning::tg {ch}: {e}")
     for p in WEB:
-        try: msgs += from_web(p)
-        except Exception as e: print("web", p, e)
+        try:
+            got = from_web(p); msgs += got
+            print(f"web {p}: статей {len(got)}, найновіша {max((m['ts'] for m in got), default='-')}")
+        except Exception as e:
+            print(f"::warning::web {p}: {e}")
+    if not msgs:
+        print("::error::жодне джерело не повернуло повідомлень - статус не оновлено")
     cutoff = (datetime.now(timezone.utc) - timedelta(days=KEEP_DAYS)).strftime("%Y-%m-%dT%H:%M:%SZ")
     pool = {}
     for e in prev.get("events", []) + [e for m in msgs for e in classify(m)]:
