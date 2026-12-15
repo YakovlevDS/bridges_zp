@@ -27,7 +27,20 @@ HEADERS = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/
            "Accept-Language": "uk-UA,uk;q=0.9"}
 
 
+dfrom urllib.parse import quote
+PROXY_URL = os.environ.get("PROXY_URL", "")
+PROXY_KEY = os.environ.get("PROXY_KEY", "")
+
+
 def get(url):
+    if PROXY_URL:
+        try:
+            r = requests.get(f"{PROXY_URL}?key={PROXY_KEY}&url={quote(url, safe='')}", timeout=30)
+            r.raise_for_status()
+            if len(r.text) > 500:
+                return r.text
+        except Exception as e:
+            print("::warning::proxy", url, e)
     r = requests.get(url, headers=HEADERS, timeout=20)
     r.raise_for_status()
     return r.text
