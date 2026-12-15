@@ -53,17 +53,33 @@ def iso(ts):
     return d.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
-def from_telegram(ch):
-    soup = BeautifulSoup(get(f"https://t.me/s/{ch}"), "html.parser")
-    out = []
+def _tg_page(ch, before=None):
+    url = f"https://t.me/s/{ch}" + (f"?before={before}" if before else "")
+    soup = BeautifulSoup(get(url), "html.parser")
+    out, ids = [], []
     for w in soup.select(".tgme_widget_message_wrap"):
         for br in w.find_all("br"):
             br.replace_with("\n")
-        t = w.select_one(".tgme_widget_message_text")
+        # js-message_text - саме текст допису; без цього select_one в reply-повідомленнях бере цитату
+        t = w.select_one(".tgme_widget_message_text.js-message_text") or w.select_one(".tgme_widget_message_text")
         a = w.select_one("a.tgme_widget_message_date")
         tm = a.find("time") if a else None
+        m = re.search(r"/(\d+)$", a.get("href", "")) if a else None
+        if m:
+            ids.append(int(m.group(1)))
         if t and tm and tm.get("datetime"):
             out.append({"text": t.get_text().strip(), "ts": iso(tm["datetime"]), "url": a.get("href"), "src": "@" + ch})
+    return out, (min(ids) if ids else None)
+
+
+def from_telegram(ch, pages=4):
+    """t.me/s віддає ~20 останніх дописів; ОВА під час атак постить дуже часто, тому читаємо кілька сторінок назад."""
+    out, before = [], None
+    for _ in range(pages):
+        got, before = _tg_page(ch, before)
+        out += got
+        if not got or before is None:
+            break
     return out
 
 
@@ -92,11 +108,15 @@ def from_web(page):
     return out
 
 
-RX_SKIP = re.compile(r"об.?їзд|об.?їха|вантаж|маршрут", re.I)
-RX_STATES = [  # (стан, regexp) - береться той, що зустрічається в реченні ОСТАННІМ
-    ("partial", re.compile(r"частков\w*|обмежен\w*|односмуг\w*", re.I)),
-    ("open", re.compile(r"відновлен[оі]|відновил\w*|відкрит[оі]\b|відкрили|запущен\w*|дозволен\w*|рух\s+є", re.I)),
-    ("closed", re.compile(r"перекрит[оі]\b|перекрил\w*|закрит[оі]\b|закрил\w*|заборонен\w*|призупинен\w*|не\s+рухається", re.I)),
+RX_SKIP = re.compile(r"вантаж", re.I)                              # заборона транзиту вантажівок - не стан мосту
+RX_FUTURE = re.compile(r"\bбуде\b|\bбудуть\b|можуть|можлив\w*|\bможе\b|[ув]\s+разі|якщо|планує\w*|перекриють|попереджа\w*", re.I)
+RX_DETOUR = re.compile(r"об.?їзд\w*|об.?їха\w*|об.?їжд\w*|альтернатив\w*", re.I)  # від цього слова до кінця клаузи - маршрут, не стан
+RX_CLAUSE = re.compile(r";|,?\s+(?:а|але|проте|однак)\s+", re.I)
+RX_ALL = re.compile(r"(?:усіх|усі|усіма|всіх|всі|всіма)\s+(?:\w+\s+)?(?:мост\w*|переправ\w*)", re.I)
+RX_STATES = [  # (стан, regexp) - береться той, що зустрічається в клаузі ОСТАННІМ
+    ("partial", re.compile(r"частков\w*|обмежен\w*|обмежил\w*|односмуг\w*|реверсивн\w*", re.I)),
+    ("open", re.compile(r"відновлен[оіа]\b|відновил\w*|відкрит\w*|відкрил\w*|запущен\w*|дозволен\w*|пустил\w*|пропуска\w*|рух\s+є", re.I)),
+    ("closed", re.compile(r"перекрит\w*|перекрил\w*|перекрив\w*|закрит\w*|закрил\w*|заборонен\w*|призупинен\w*|зупинен\w*|зупинил\w*|заблокован\w*|не\s+рухається", re.I)),
 ]
 
 
@@ -106,26 +126,44 @@ def state_of(s):
         for m in rx.finditer(s):
             if m.end() > pos:
                 best, pos = st, m.end()
+    if best == "open" and re.search(r"частков", s, re.I):
+        best = "partial"                                  # "частково відновлено"
+    if best == "partial" and re.search(r"повністю|цілком", s, re.I):
+        best = "closed"                                   # "повністю обмежено"
     return best
 
 
 def objects_in(s):
+    if RX_ALL.search(s):
+        return [oid for oid, _, _ in OBJECTS]
     return [oid for oid, _, rx in OBJECTS if re.search(rx, s, re.I)]
 
 
-def classify(msg):
-    """Кожне речення -> (об'єкт, стан). Якщо в реченні немає назви мосту - беремо з усього повідомлення."""
-    text = msg["text"]
-    all_objs = objects_in(text)
-    ev = []
+def clauses(text):
+    """Повідомлення -> список клауз без частин про об'їзд/вантажівки/майбутні й гіпотетичні перекриття."""
+    out = []
     for s in (x.strip() for x in re.split(r"(?<=[.!?])\s+|\n+", text)):
-        if not s or RX_SKIP.search(s):
+        if not s or RX_FUTURE.search(s):
             continue
-        st = state_of(s)
+        for c in RX_CLAUSE.split(s):
+            m = RX_DETOUR.search(c)
+            c = (c[:m.start()] if m else c).strip(" ,:-–—")
+            if c and not RX_SKIP.search(c):
+                out.append(c)
+    return out
+
+
+def classify(msg):
+    """Кожна клауза -> (об'єкт, стан). Без назви мосту в клаузі беремо об'єкти з решти тексту (без об'їздів)."""
+    cl = clauses(msg["text"])
+    all_objs = objects_in(" ".join(cl))
+    ev = []
+    for i, c in enumerate(cl):
+        st = state_of(c)
         if not st:
             continue
-        for oid in objects_in(s) or all_objs:
-            ev.append({"obj": oid, "state": st, "ts": msg["ts"], "text": s[:200], "url": msg["url"], "src": msg["src"]})
+        for oid in objects_in(c) or all_objs:
+            ev.append({"obj": oid, "state": st, "ts": msg["ts"], "n": i, "text": c[:200], "url": msg["url"], "src": msg["src"]})
     return ev
 
 
@@ -172,12 +210,14 @@ def main():
             print(f"::warning::web {p}: {e}")
     if not msgs:
         print("::error::жодне джерело не повернуло повідомлень - статус не оновлено")
+    elif not any(classify(m) for m in msgs):
+        print("::warning::повідомлення є, але жодне не схоже на статус мосту - перевірте джерела/регулярки")
     cutoff = (datetime.now(timezone.utc) - timedelta(days=KEEP_DAYS)).strftime("%Y-%m-%dT%H:%M:%SZ")
     pool = {}
     for e in prev.get("events", []) + [e for m in msgs for e in classify(m)]:
         if e["ts"] >= cutoff:
-            pool[(e["obj"], e["ts"], e["state"])] = e
-    events = sorted(pool.values(), key=lambda e: e["ts"], reverse=True)[:200]
+            pool[(e["obj"], e["ts"], e.get("n", 0), e["state"])] = e
+    events = sorted(pool.values(), key=lambda e: (e["ts"], e.get("n", 0)), reverse=True)[:200]
     objects = []
     for oid, name, _ in OBJECTS:
         last = next((e for e in events if e["obj"] == oid), None)
