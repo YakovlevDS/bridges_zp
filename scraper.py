@@ -14,7 +14,7 @@ OBJECTS = [  # id, назва, regexp у тексті
     ("arch", "Арковий міст", r"арков|арочн"),
     ("balka", "Балковий міст", r"балков"),
 ]
-TELEGRAM = ["zoda_gov_ua", "patrolpolicezp"]  # імена публічних каналів без @ — додавайте свої
+TELEGRAM = ["zoda_gov_ua", "patrolpolicezp", "monitorsmy", "operatyvnohlep"]  # імена публічних каналів без @ — додавайте свої
 WEB = ["https://zp.gov.ua/news"]         # сторінки новин
 # запасне джерело без Telegram: заголовки новин із Google News RSS (працює, коли t.me не віддається з IP GitHub)
 RSS = ["https://news.google.com/rss/search?q=" + q + "&hl=uk&gl=UA&ceid=UA:uk" for q in (
