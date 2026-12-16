@@ -3,338 +3,210 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Мости Запоріжжя — Статус проїзду</title>
+  <title>Мости Запоріжжя</title>
   <style>
     :root {
-      --bg-gradient: linear-gradient(135deg, #0f172a 0%, #1e293b 50%, #0f172a 100%);
-      --card-bg: rgba(30, 41, 59, 0.65);
-      --card-border: rgba(255, 255, 255, 0.12);
-      --text-main: #f8fafc;
-      --text-muted: #94a3b8;
+      --bg: linear-gradient(135deg, #0f172a, #1e293b);
+      --card: rgba(30, 41, 59, 0.72);
+      --border: rgba(255, 255, 255, 0.14);
+      --text: #f8fafc;
+      --muted: #94a3b8;
     }
 
-    body.light-theme {
-      --bg-gradient: linear-gradient(135deg, #e0f2fe 0%, #f1f5f9 50%, #e2e8f0 100%);
-      --card-bg: rgba(255, 255, 255, 0.78);
-      --card-border: rgba(15, 23, 42, 0.1);
-      --text-main: #0f172a;
-      --text-muted: #475569;
+    body.light {
+      --bg: linear-gradient(135deg, #e0f2fe, #f8fafc);
+      --card: rgba(255, 255, 255, 0.85);
+      --border: rgba(15, 23, 42, 0.12);
+      --text: #0f172a;
+      --muted: #475569;
     }
 
-    * {
-      box-sizing: border-box;
-      margin: 0;
-      padding: 0;
-      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
-    }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, sans-serif; }
 
     body {
       min-height: 100vh;
-      background: var(--bg-gradient);
-      color: var(--text-main);
+      background: var(--bg);
+      color: var(--text);
       display: flex;
-      flex-direction: column;
-      align-items: center;
-      padding: 20px 16px 40px;
-      transition: background 0.4s ease, color 0.4s ease;
-      perspective: 1200px;
+      justify-content: center;
+      padding: 20px 14px 40px;
+      transition: background 0.3s ease, color 0.3s ease;
     }
 
-    .container {
-      width: 100%;
-      max-width: 560px;
-      display: flex;
-      flex-direction: column;
-      gap: 16px;
-    }
+    .wrap { width: 100%; max-width: 540px; display: flex; flex-direction: column; gap: 14px; }
 
     header {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      padding: 14px 18px;
-      background: var(--card-bg);
-      backdrop-filter: blur(16px);
-      -webkit-backdrop-filter: blur(16px);
-      border: 1px solid var(--card-border);
-      border-radius: 20px;
-      box-shadow: 0 15px 35px rgba(0, 0, 0, 0.25);
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 14px 18px; border-radius: 18px;
+      background: var(--card); border: 1px solid var(--border);
+      backdrop-filter: blur(12px);
+      box-shadow: 0 12px 28px rgba(0,0,0,0.2);
     }
 
-    h1 {
-      font-size: 1.35rem;
-      font-weight: 800;
-      background: linear-gradient(90deg, #38bdf8, #818cf8, #c084fc);
-      background-size: 200% auto;
-      -webkit-background-clip: text;
-      -webkit-text-fill-color: transparent;
-      animation: gradientFlow 4s linear infinite;
-    }
+    h1 { font-size: 1.25rem; }
 
-    @keyframes gradientFlow {
-      0% { background-position: 0% 50%; }
-      100% { background-position: 200% 50%; }
+    .switch-3d {
+      width: 64px; height: 32px; border-radius: 99px; border: 1px solid var(--border);
+      background: #1e293b; position: relative; cursor: pointer;
+      box-shadow: inset 0 3px 6px rgba(0,0,0,0.5);
+      transition: background 0.3s ease;
     }
+    body.light .switch-3d { background: #7dd3fc; }
 
-    /* 3D Анімований перемикач теми */
-    .theme-switch-3d {
-      position: relative;
-      width: 68px;
-      height: 34px;
-      background: linear-gradient(145deg, #1e293b, #0f172a);
-      border-radius: 34px;
-      border: 1px solid rgba(255, 255, 255, 0.15);
-      cursor: pointer;
-      box-shadow: inset 0 4px 8px rgba(0,0,0,0.6), 0 4px 10px rgba(0,0,0,0.3);
-      transition: all 0.4s cubic-bezier(0.34, 1.56, 0.64, 1);
-      transform-style: preserve-3d;
+    .thumb-3d {
+      width: 24px; height: 24px; border-radius: 50%;
+      position: absolute; top: 3px; left: 4px;
+      background: #fff; display: grid; place-items: center; font-size: 13px;
+      box-shadow: 0 3px 6px rgba(0,0,0,0.35);
+      transition: transform 0.35s cubic-bezier(0.34, 1.56, 0.64, 1);
     }
+    body.light .thumb-3d { transform: translateX(32px) rotate(360deg); }
 
-    body.light-theme .theme-switch-3d {
-      background: linear-gradient(145deg, #bae6fd, #7dd3fc);
-      box-shadow: inset 0 3px 6px rgba(0,0,0,0.15), 0 4px 10px rgba(56, 189, 248, 0.3);
+    #list { display: flex; flex-direction: column; gap: 12px; }
+
+    .card {
+      padding: 16px 18px; border-radius: 18px;
+      background: var(--card); border: 1px solid var(--border);
+      backdrop-filter: blur(12px);
+      box-shadow: 0 14px 26px rgba(0,0,0,0.18);
+      transition: transform 0.25s ease, box-shadow 0.25s ease;
     }
+    .card:hover { transform: translateY(-4px) scale(1.01); box-shadow: 0 20px 34px rgba(0,0,0,0.28); }
 
-    .theme-thumb {
-      position: absolute;
-      top: 3px;
-      left: 4px;
-      width: 26px;
-      height: 26px;
-      border-radius: 50%;
-      background: linear-gradient(135deg, #f8fafc, #cbd5e1);
-      box-shadow: 0 4px 8px rgba(0,0,0,0.4), inset 0 -2px 4px rgba(0,0,0,0.2);
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      font-size: 14px;
-      transition: transform 0.5s cubic-bezier(0.34, 1.56, 0.64, 1);
-    }
+    .row { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+    .name { font-weight: 700; font-size: 1.05rem; }
 
-    body.light-theme .theme-thumb {
-      transform: translateX(33px) rotateY(180deg);
-      background: linear-gradient(135deg, #fde047, #f59e0b);
-    }
-
-    /* 3D Картки мостів */
-    #bridgesContainer {
-      display: flex;
-      flex-direction: column;
-      gap: 14px;
-    }
-
-    .bridge-card {
-      background: var(--card-bg);
-      backdrop-filter: blur(16px);
-      -webkit-backdrop-filter: blur(16px);
-      border: 1px solid var(--card-border);
-      border-radius: 20px;
-      padding: 18px 20px;
-      box-shadow: 0 16px 32px rgba(0, 0, 0, 0.22);
-      transform-style: preserve-3d;
-      transition: transform 0.35s cubic-bezier(0.23, 1, 0.32, 1), box-shadow 0.35s ease;
-    }
-
-    .bridge-card:hover {
-      transform: translateY(-5px) rotateX(3deg) rotateY(-2deg);
-      box-shadow: 0 24px 44px rgba(0, 0, 0, 0.32);
-    }
-
-    .bridge-header {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      gap: 10px;
-      margin-bottom: 8px;
-    }
-
-    .bridge-title {
-      font-size: 1.08rem;
-      font-weight: 700;
-    }
-
-    .status-badge {
-      padding: 6px 12px;
-      border-radius: 12px;
-      font-weight: 700;
-      font-size: 0.8rem;
-      text-transform: uppercase;
-      letter-spacing: 0.4px;
+    .badge {
+      padding: 5px 11px; border-radius: 10px; font-size: 0.78rem; font-weight: 700;
       white-space: nowrap;
-      box-shadow: 0 4px 12px rgba(0,0,0,0.18);
     }
+    .open { background: rgba(16,185,129,0.2); color: #34d399; border: 1px solid #10b981; }
+    .closed { background: rgba(239,68,68,0.2); color: #f87171; border: 1px solid #ef4444; }
+    .unknown { background: rgba(245,158,11,0.2); color: #fbbf24; border: 1px solid #f59e0b; }
 
-    .status-open { background: rgba(16, 185, 129, 0.2); color: #34d399; border: 1px solid #10b981; }
-    .status-closed { background: rgba(239, 68, 68, 0.2); color: #f87171; border: 1px solid #ef4444; }
-    .status-unknown { background: rgba(245, 158, 11, 0.2); color: #fbbf24; border: 1px solid #f59e0b; }
+    .note { margin-top: 6px; font-size: 0.82rem; color: var(--muted); }
 
-    .consensus-note {
-      font-size: 0.84rem;
-      color: var(--text-muted);
-    }
-
-    /* 3D Кнопки дій */
-    .actions-grid {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 14px;
-      margin-top: 4px;
-    }
+    .btns { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 4px; }
 
     .btn-3d {
-      position: relative;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      gap: 8px;
-      padding: 14px 16px;
-      border: none;
-      border-radius: 16px;
-      font-size: 0.95rem;
-      font-weight: 700;
-      color: #fff;
-      text-decoration: none;
-      cursor: pointer;
-      transition: transform 0.15s ease, box-shadow 0.15s ease;
-      user-select: none;
+      border: none; border-radius: 14px; padding: 13px 14px;
+      color: #fff; font-weight: 700; font-size: 0.92rem; text-decoration: none;
+      display: flex; align-items: center; justify-content: center; gap: 6px;
+      cursor: pointer; transition: transform 0.12s ease, box-shadow 0.12s ease;
     }
+    .btn-3d:active { transform: translateY(4px); }
 
-    .btn-refresh {
+    .btn-update {
       grid-column: span 2;
       background: linear-gradient(135deg, #3b82f6, #2563eb);
-      box-shadow: 0 6px 0 #1d4ed8, 0 12px 20px rgba(37, 99, 235, 0.35);
+      box-shadow: 0 5px 0 #1d4ed8;
     }
+    .btn-update:active { box-shadow: 0 1px 0 #1d4ed8; }
 
     .btn-donate {
       background: linear-gradient(135deg, #10b981, #059669);
-      box-shadow: 0 6px 0 #047857, 0 12px 20px rgba(16, 185, 129, 0.35);
+      box-shadow: 0 5px 0 #047857;
     }
+    .btn-donate:active { box-shadow: 0 1px 0 #047857; }
 
-    .btn-feedback {
+    .btn-mail {
       background: linear-gradient(135deg, #8b5cf6, #6d28d9);
-      box-shadow: 0 6px 0 #5b21b6, 0 12px 20px rgba(139, 92, 246, 0.35);
+      box-shadow: 0 5px 0 #5b21b6;
     }
+    .btn-mail:active { box-shadow: 0 1px 0 #5b21b6; }
 
-    .btn-3d:active {
-      transform: translateY(4px);
-    }
-
-    .btn-refresh:active { box-shadow: 0 2px 0 #1d4ed8, 0 4px 10px rgba(37, 99, 235, 0.3); }
-    .btn-donate:active { box-shadow: 0 2px 0 #047857, 0 4px 10px rgba(16, 185, 129, 0.3); }
-    .btn-feedback:active { box-shadow: 0 2px 0 #5b21b6, 0 4px 10px rgba(139, 92, 246, 0.3); }
-
-    .meta-footer {
-      text-align: center;
-      font-size: 0.82rem;
-      color: var(--text-muted);
-      margin-top: 6px;
-    }
+    .time { text-align: center; font-size: 0.8rem; color: var(--muted); margin-top: 4px; }
   </style>
 </head>
 <body>
-  <div class="container">
+  <div class="wrap">
     <header>
       <h1>🌉 Мости Запоріжжя</h1>
-      <button class="theme-switch-3d" id="themeToggle" aria-label="Перемкнути тему">
-        <div class="theme-thumb" id="themeThumb">🌙</div>
+      <button class="switch-3d" id="themeBtn" aria-label="Тема">
+        <span class="thumb-3d" id="themeIcon">🌙</span>
       </button>
     </header>
 
-    <div id="bridgesContainer"></div>
+    <div id="list"></div>
 
-    <div class="actions-grid">
-      <button class="btn-3d btn-refresh" id="refreshBtn">🔄 Оновити статус</button>
-      
-      <a href="https://send.monobank.ua/jar/ВАШЕ_ПОСИЛАННЯ" target="_blank" rel="noopener" class="btn-3d btn-donate">
-        🫙 Підтримати
-      </a>
-
-      <a href="mailto:didiya983@gmail.com?subject=Мости%20Запоріжжя%20—%20Зворотний%20зв'язок" class="btn-3d btn-feedback">
-        ✉️ Зворотний зв'язок
-      </a>
+    <div class="btns">
+      <button class="btn-3d btn-update" id="updateBtn">🔄 Оновити статус</button>
+      <a class="btn-3d btn-donate" href="https://send.monobank.ua/jar/ВАШЕ_ПОСИЛАННЯ" target="_blank" rel="noopener">🫙 Донат</a>
+      <a class="btn-3d btn-mail" href="mailto:didiya983@gmail.com?subject=Мости%20Запоріжжя">✉️ Зв'язок</a>
     </div>
 
-    <div class="meta-footer" id="lastUpdated">Завантаження статусу...</div>
+    <div class="time" id="timeInfo">Завантаження...</div>
   </div>
 
   <script>
-    const themeToggle = document.getElementById('themeToggle');
-    const themeThumb = document.getElementById('themeThumb');
-    const refreshBtn = document.getElementById('refreshBtn');
-
-    const DEFAULT_BRIDGES = [
-      { name: "ДніпроГЕС (Гребля)", status: "unknown", note: "Очікування оновлення даних" },
-      { name: "Арковий міст", status: "unknown", note: "Очікування оновлення даних" },
-      { name: "Новий вантовий міст", status: "unknown", note: "Очікування оновлення даних" },
-      { name: "Мости Преображенського", status: "unknown", note: "Очікування оновлення даних" },
-      { name: "Балочний міст (Старий Дніпро)", status: "unknown", note: "Очікування оновлення даних" }
+    const FALLBACK = [
+      { name: "ДніпроГЕС", status: "unknown", note: "Очікує оновлення" },
+      { name: "Арковий міст", status: "unknown", note: "Очікує оновлення" },
+      { name: "Новий вантовий міст", status: "unknown", note: "Очікує оновлення" },
+      { name: "Мости Преображенського", status: "unknown", note: "Очікує оновлення" },
+      { name: "Балочний міст", status: "unknown", note: "Очікує оновлення" }
     ];
 
-    if (localStorage.getItem('theme') === 'light') {
-      document.body.classList.add('light-theme');
-      themeThumb.textContent = '☀️';
+    const themeBtn = document.getElementById("themeBtn");
+    const themeIcon = document.getElementById("themeIcon");
+    const updateBtn = document.getElementById("updateBtn");
+    const timeInfo = document.getElementById("timeInfo");
+
+    if (localStorage.getItem("theme") === "light") {
+      document.body.classList.add("light");
+      themeIcon.textContent = "☀️";
     }
 
-    themeToggle.addEventListener('click', () => {
-      document.body.classList.toggle('light-theme');
-      const isLight = document.body.classList.contains('light-theme');
-      themeThumb.textContent = isLight ? '☀️' : '🌙';
-      localStorage.setItem('theme', isLight ? 'light' : 'dark');
-    });
+    themeBtn.onclick = () => {
+      document.body.classList.toggle("light");
+      const isLight = document.body.classList.contains("light");
+      themeIcon.textContent = isLight ? "☀️" : "🌙";
+      localStorage.setItem("theme", isLight ? "light" : "dark");
+    };
 
-    function getStatusInfo(status) {
-      if (status === 'open') return { text: 'Проїзд відкрито', cls: 'status-open' };
-      if (status === 'closed') return { text: 'Рух перекрито', cls: 'status-closed' };
-      return { text: 'Уточнюється', cls: 'status-unknown' };
+    function badgeInfo(st) {
+      if (st === "open") return { text: "Відкрито", cls: "open" };
+      if (st === "closed") return { text: "Перекрито", cls: "closed" };
+      return { text: "Уточнюється", cls: "unknown" };
     }
 
-    function renderBridges(bridgesList) {
-      const container = document.getElementById('bridgesContainer');
-      container.innerHTML = '';
-      bridgesList.forEach(bridge => {
-        const st = getStatusInfo(bridge.status);
-        const card = document.createElement('div');
-        card.className = 'bridge-card';
-        card.innerHTML = `
-          <div class="bridge-header">
-            <div class="bridge-title">${bridge.name}</div>
-            <span class="status-badge ${st.cls}">${st.text}</span>
-          </div>
-          <div class="consensus-note">${bridge.note}</div>
-        `;
-        container.appendChild(card);
+    function render(items) {
+      const list = document.getElementById("list");
+      list.innerHTML = "";
+      items.forEach(item => {
+        const info = badgeInfo(item.status);
+        list.innerHTML += `
+          <div class="card">
+            <div class="row">
+              <div class="name">${item.name}</div>
+              <span class="badge ${info.cls}">${info.text}</span>
+            </div>
+            <div class="note">${item.note || ""}</div>
+          </div>`;
       });
     }
 
-    async function loadStatus() {
-      const updatedEl = document.getElementById('lastUpdated');
+    async function loadJson() {
+      updateBtn.disabled = true;
+      updateBtn.textContent = "⏳ Оновлення...";
       try {
-        const res = await fetch(`./status.json?nocache=${Date.now()}`, {
-          cache: 'no-store'
-        });
-        if (!res.ok) throw new Error('status.json недоступний');
-        const data = await res.json();
-
-        const bridgesList = Object.values(data.bridges);
-        renderBridges(bridgesList.length ? bridgesList : DEFAULT_BRIDGES);
-        updatedEl.textContent = `Останнє оновлення: ${data.updated_at}`;
-      } catch (err) {
-        renderBridges(DEFAULT_BRIDGES);
-        updatedEl.textContent = 'Натисніть «Оновити статус» після першого запуску парсера';
+        const r = await fetch(`./status.json?t=${Date.now()}`, { cache: "no-store" });
+        if (!r.ok) throw new Error("no json");
+        const data = await r.json();
+        const items = Object.values(data.bridges || {});
+        render(items.length ? items : FALLBACK);
+        timeInfo.textContent = data.updated_at ? `Оновлено: ${data.updated_at}` : "Дані завантажено";
+      } catch {
+        render(FALLBACK);
+        timeInfo.textContent = "Файл status.json ще не сформовано через Actions";
+      } finally {
+        updateBtn.textContent = "🔄 Оновити статус";
+        updateBtn.disabled = false;
       }
     }
 
-    refreshBtn.addEventListener('click', async () => {
-      refreshBtn.disabled = true;
-      refreshBtn.textContent = '⏳ Перевірка статусу...';
-      await loadStatus();
-      setTimeout(() => {
-        refreshBtn.textContent = '🔄 Оновити статус';
-        refreshBtn.disabled = false;
-      }, 450);
-    });
-
-    loadStatus();
+    updateBtn.onclick = loadJson;
+    loadJson();
   </script>
 </body>
 </html>
