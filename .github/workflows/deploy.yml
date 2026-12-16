@@ -24,14 +24,25 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
-      - run: pip install requests beautifulsoup4
-      - run: python scraper.py
+
+      - name: Install Python dependencies
+        run: pip install requests beautifulsoup4
+
+      - name: Run scraper
+        run: python scraper.py
+
+      - name: Prepare site bundle
+        run: |
+          mkdir -p site
+          cp index.html status.json sw.js manifest.webmanifest bg.webp icon-*.png site/ 2>/dev/null || true
+
       - uses: actions/upload-pages-artifact@v3
         with:
-          path: .
+          path: site
 
   deploy:
     needs: run-scraper
