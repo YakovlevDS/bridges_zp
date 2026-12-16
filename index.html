@@ -1,149 +1,340 @@
 <!DOCTYPE html>
-<html lang="uk" data-theme="dark">
+<html lang="uk">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="theme-color" content="#0f172a">
-    <meta name="mobile-web-app-capable" content="yes">
-    <meta name="apple-mobile-web-app-capable" content="yes">
-    <meta name="apple-mobile-web-app-title" content="Мости">
-    <link rel="manifest" href="manifest.webmanifest">
-    <link rel="icon" type="image/png" href="icon-192.png">
-    <link rel="apple-touch-icon" href="icon-180.png">
-    <title>Мости Запоріжжя</title>
-    <style>
-        :root {
-            --bg-color:#0f172a; --card-bg:rgba(10,15,30,.62); --card-border:rgba(255,255,255,.15);
-            --text-main:#fff; --text-secondary:#f1f5f9; --accent-color:#38bdf8;
-            --on-bg:rgba(5,150,105,.9); --on-border:#10b981; --off-bg:rgba(220,38,38,.9); --off-border:#ef4444;
-            --part-bg:rgba(217,119,6,.9); --part-border:#f59e0b; --donate-bg:rgba(15,23,42,.8); --donate-border:#eab308;
-            --donate-text:#fde047; --shadow-color:rgba(0,0,0,.8); --li-bg:rgba(0,0,0,.38); --ctl-bg:rgba(0,0,0,.2);
-        }
-        [data-theme="light"] {
-            --bg-color:#f8fafc; --card-bg:rgba(255,255,255,.74); --card-border:rgba(15,23,42,.1);
-            --text-main:#000; --text-secondary:#334155; --accent-color:#0284c7;
-            --on-bg:#047857; --on-border:#065f46; --off-bg:#be123c; --off-border:#9f1239;
-            --part-bg:#b45309; --part-border:#92400e; --donate-bg:#fff; --donate-border:#d97706; --donate-text:#b45309;
-            --shadow-color:rgba(0,0,0,.1); --li-bg:rgba(255,255,255,.78); --ctl-bg:rgba(255,255,255,.5);
-        }
-        body { font-family:'Inter',system-ui,-apple-system,sans-serif; margin:0; display:flex; justify-content:center;
-               align-items:center; min-height:100vh; background-color:var(--bg-color);
-               background-image:linear-gradient(rgba(8,12,24,.55),rgba(8,12,24,.55)),url('bg.webp');
-               background-size:cover; background-position:center 20%; background-attachment:fixed; color:var(--text-main);
-               -webkit-font-smoothing:antialiased; font-variant-numeric:lining-nums tabular-nums; }
-        [data-theme="light"] body { background-image:linear-gradient(rgba(248,250,252,.6),rgba(248,250,252,.6)),url('bg.webp'); }
-        .container { width:100%; max-width:500px; margin:16px; background:var(--card-bg); backdrop-filter:blur(8px);
-                     -webkit-backdrop-filter:blur(8px); padding:28px; border-radius:30px; border:1px solid var(--card-border);
-                     box-shadow:0 10px 30px var(--shadow-color); box-sizing:border-box; }
-        .header-controls { display:flex; justify-content:flex-end; margin-bottom:20px; }
-        button { padding:10px 16px; border-radius:16px; border:1px solid var(--card-border); background:var(--ctl-bg);
-                 color:var(--text-main); font-weight:700; cursor:pointer; font-family:inherit; }
-        .slogan-box { position:relative; overflow:hidden; text-align:center; margin:0 0 20px; padding:14px 16px 18px;
-                      border-radius:20px; background:rgba(0,0,0,.4); border:1px solid var(--card-border); font-size:16px;
-                      font-weight:900; letter-spacing:1px; text-transform:uppercase; }
-        .slogan-text { background:linear-gradient(90deg,#38bdf8,#fde047,#38bdf8); background-size:200% 100%;
-                       -webkit-background-clip:text; background-clip:text; color:transparent; -webkit-text-fill-color:transparent;
-                       animation:flagFlow 5s linear infinite; }
-        [data-theme="light"] .slogan-text { background-image:linear-gradient(90deg,#0057b7,#d97706,#0057b7); }
-        .slogan-box::after { content:""; position:absolute; left:0; right:0; bottom:0; height:5px; background:linear-gradient(180deg,#0057b7 50%,#ffd700 50%); }
-        @keyframes flagFlow { to { background-position:200% 0; } }
-        h1 { text-align:center; margin:0 0 6px; font-size:28px; font-weight:900; }
-        h2 { text-align:center; color:var(--accent-color); margin:0 0 16px; font-size:18px; font-weight:800; }
-        .date-display { text-align:center; font-size:15px; color:var(--text-secondary); margin-bottom:12px; font-weight:700; }
-        .status-box { text-align:center; font-size:22px; font-weight:900; margin-bottom:20px; padding:22px; border-radius:20px; border:1px solid transparent; }
-        .status-box.on { background:var(--on-bg); border-color:var(--on-border); color:#fff; animation:ringOn 2s ease-out infinite; }
-        .status-box.off { background:var(--off-bg); border-color:var(--off-border); color:#fff; animation:ringOff 2s ease-out infinite; }
-        .status-box.part { background:var(--part-bg); border-color:var(--part-border); color:#fff; }
-        .status-box.fallback { background:rgba(100,116,139,.5); border-color:#64748b; font-size:19px; }
-        @keyframes ringOn { 0%{box-shadow:0 0 0 0 rgba(16,185,129,.65)} 100%{box-shadow:0 0 0 16px rgba(16,185,129,0)} }
-        @keyframes ringOff { 0%{box-shadow:0 0 0 0 rgba(239,68,68,.65)} 100%{box-shadow:0 0 0 16px rgba(239,68,68,0)} }
-        ul { list-style:none; padding:0; margin:0; }
-        .bridges li { padding:14px 16px; display:flex; justify-content:space-between; align-items:center; gap:10px;
-                      background:var(--li-bg); margin-bottom:10px; border-radius:16px; border:1px solid var(--card-border); }
-        .b-name { font-weight:800; font-size:17px; }
-        .b-meta { font-size:12px; font-weight:600; color:var(--text-secondary); margin-top:2px; }
-        .b-meta a, .ev a { color:var(--accent-color); text-decoration:none; font-weight:700; }
-        .status-slot { font-weight:900; padding:8px 14px; border-radius:12px; font-size:14px; border:1px solid transparent; white-space:nowrap; color:#fff; }
-        .status-slot.open { background:var(--on-bg); border-color:var(--on-border); }
-        .status-slot.closed { background:var(--off-bg); border-color:var(--off-border); }
-        .status-slot.partial { background:var(--part-bg); border-color:var(--part-border); }
-        .status-slot.unknown { background:rgba(100,116,139,.6); border-color:#64748b; }
-        h3 { font-size:16px; margin:22px 0 10px; color:var(--accent-color); font-weight:800; }
-        .ev { padding:10px 14px; margin-bottom:8px; border-radius:14px; background:var(--li-bg); border:1px solid var(--card-border); font-size:14px; }
-        .ev time { display:block; font-size:12px; font-weight:700; color:var(--text-secondary); margin-bottom:2px; }
-        .action-container { margin-top:24px; display:flex; flex-direction:column; gap:12px; }
-        .btn-update { background:var(--accent-color); color:#0f172a; border:none; padding:16px; font-size:18px; border-radius:18px; font-weight:900; box-shadow:0 10px 25px rgba(56,189,248,.4); }
-        .btn-donate { display:block; text-align:center; text-decoration:none; background:var(--donate-bg); color:var(--donate-text); padding:18px;
-                      font-size:18px; border-radius:18px; font-weight:900; border:2px solid var(--donate-border); }
-        .btn-feedback { display:block; text-align:center; text-decoration:none; padding:14px; border-radius:18px; font-size:16px; font-weight:800;
-                        color:var(--text-main); background:var(--li-bg); border:1px solid var(--accent-color); }
-        .note { text-align:center; font-size:12px; font-weight:600; color:var(--text-secondary); margin-top:16px; }
-        @media (prefers-reduced-motion: reduce) { *,*::before,*::after { animation:none !important; transition:none !important; } }
-    </style>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Мости Запоріжжя — Статус проїзду</title>
+  <style>
+    :root {
+      --bg-gradient: linear-gradient(135deg, #0f172a 0%, #1e293b 50%, #0f172a 100%);
+      --card-bg: rgba(30, 41, 59, 0.65);
+      --card-border: rgba(255, 255, 255, 0.12);
+      --text-main: #f8fafc;
+      --text-muted: #94a3b8;
+    }
+
+    body.light-theme {
+      --bg-gradient: linear-gradient(135deg, #e0f2fe 0%, #f1f5f9 50%, #e2e8f0 100%);
+      --card-bg: rgba(255, 255, 255, 0.78);
+      --card-border: rgba(15, 23, 42, 0.1);
+      --text-main: #0f172a;
+      --text-muted: #475569;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+    }
+
+    body {
+      min-height: 100vh;
+      background: var(--bg-gradient);
+      color: var(--text-main);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 20px 16px 40px;
+      transition: background 0.4s ease, color 0.4s ease;
+      perspective: 1200px;
+    }
+
+    .container {
+      width: 100%;
+      max-width: 560px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 14px 18px;
+      background: var(--card-bg);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid var(--card-border);
+      border-radius: 20px;
+      box-shadow: 0 15px 35px rgba(0, 0, 0, 0.25);
+    }
+
+    h1 {
+      font-size: 1.35rem;
+      font-weight: 800;
+      background: linear-gradient(90deg, #38bdf8, #818cf8, #c084fc);
+      background-size: 200% auto;
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      animation: gradientFlow 4s linear infinite;
+    }
+
+    @keyframes gradientFlow {
+      0% { background-position: 0% 50%; }
+      100% { background-position: 200% 50%; }
+    }
+
+    /* 3D Анімований перемикач теми */
+    .theme-switch-3d {
+      position: relative;
+      width: 68px;
+      height: 34px;
+      background: linear-gradient(145deg, #1e293b, #0f172a);
+      border-radius: 34px;
+      border: 1px solid rgba(255, 255, 255, 0.15);
+      cursor: pointer;
+      box-shadow: inset 0 4px 8px rgba(0,0,0,0.6), 0 4px 10px rgba(0,0,0,0.3);
+      transition: all 0.4s cubic-bezier(0.34, 1.56, 0.64, 1);
+      transform-style: preserve-3d;
+    }
+
+    body.light-theme .theme-switch-3d {
+      background: linear-gradient(145deg, #bae6fd, #7dd3fc);
+      box-shadow: inset 0 3px 6px rgba(0,0,0,0.15), 0 4px 10px rgba(56, 189, 248, 0.3);
+    }
+
+    .theme-thumb {
+      position: absolute;
+      top: 3px;
+      left: 4px;
+      width: 26px;
+      height: 26px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, #f8fafc, #cbd5e1);
+      box-shadow: 0 4px 8px rgba(0,0,0,0.4), inset 0 -2px 4px rgba(0,0,0,0.2);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 14px;
+      transition: transform 0.5s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+
+    body.light-theme .theme-thumb {
+      transform: translateX(33px) rotateY(180deg);
+      background: linear-gradient(135deg, #fde047, #f59e0b);
+    }
+
+    /* 3D Картки мостів */
+    #bridgesContainer {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .bridge-card {
+      background: var(--card-bg);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid var(--card-border);
+      border-radius: 20px;
+      padding: 18px 20px;
+      box-shadow: 0 16px 32px rgba(0, 0, 0, 0.22);
+      transform-style: preserve-3d;
+      transition: transform 0.35s cubic-bezier(0.23, 1, 0.32, 1), box-shadow 0.35s ease;
+    }
+
+    .bridge-card:hover {
+      transform: translateY(-5px) rotateX(3deg) rotateY(-2deg);
+      box-shadow: 0 24px 44px rgba(0, 0, 0, 0.32);
+    }
+
+    .bridge-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 8px;
+    }
+
+    .bridge-title {
+      font-size: 1.08rem;
+      font-weight: 700;
+    }
+
+    .status-badge {
+      padding: 6px 12px;
+      border-radius: 12px;
+      font-weight: 700;
+      font-size: 0.8rem;
+      text-transform: uppercase;
+      letter-spacing: 0.4px;
+      white-space: nowrap;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.18);
+    }
+
+    .status-open { background: rgba(16, 185, 129, 0.2); color: #34d399; border: 1px solid #10b981; }
+    .status-closed { background: rgba(239, 68, 68, 0.2); color: #f87171; border: 1px solid #ef4444; }
+    .status-unknown { background: rgba(245, 158, 11, 0.2); color: #fbbf24; border: 1px solid #f59e0b; }
+
+    .consensus-note {
+      font-size: 0.84rem;
+      color: var(--text-muted);
+    }
+
+    /* 3D Кнопки дій */
+    .actions-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 14px;
+      margin-top: 4px;
+    }
+
+    .btn-3d {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding: 14px 16px;
+      border: none;
+      border-radius: 16px;
+      font-size: 0.95rem;
+      font-weight: 700;
+      color: #fff;
+      text-decoration: none;
+      cursor: pointer;
+      transition: transform 0.15s ease, box-shadow 0.15s ease;
+      user-select: none;
+    }
+
+    .btn-refresh {
+      grid-column: span 2;
+      background: linear-gradient(135deg, #3b82f6, #2563eb);
+      box-shadow: 0 6px 0 #1d4ed8, 0 12px 20px rgba(37, 99, 235, 0.35);
+    }
+
+    .btn-donate {
+      background: linear-gradient(135deg, #10b981, #059669);
+      box-shadow: 0 6px 0 #047857, 0 12px 20px rgba(16, 185, 129, 0.35);
+    }
+
+    .btn-feedback {
+      background: linear-gradient(135deg, #8b5cf6, #6d28d9);
+      box-shadow: 0 6px 0 #5b21b6, 0 12px 20px rgba(139, 92, 246, 0.35);
+    }
+
+    .btn-3d:active {
+      transform: translateY(4px);
+    }
+
+    .btn-refresh:active { box-shadow: 0 2px 0 #1d4ed8, 0 4px 10px rgba(37, 99, 235, 0.3); }
+    .btn-donate:active { box-shadow: 0 2px 0 #047857, 0 4px 10px rgba(16, 185, 129, 0.3); }
+    .btn-feedback:active { box-shadow: 0 2px 0 #5b21b6, 0 4px 10px rgba(139, 92, 246, 0.3); }
+
+    .meta-footer {
+      text-align: center;
+      font-size: 0.82rem;
+      color: var(--text-muted);
+      margin-top: 6px;
+    }
+  </style>
 </head>
 <body>
-    <div class="container">
-        <div class="header-controls"><button id="theme-btn" aria-label="Тема">🌓</button></div>
-        <div class="slogan-box"><span class="slogan-text">РУССКІЙ ВОЄННИЙ КОРАБЛЬ, ІДІ… !</span></div>
-        <h1>Запоріжжя - Мости</h1>
-        <h2>Проїзд через Дніпро</h2>
-        <div class="date-display" id="upd">Завантаження...</div>
-        <div id="status-box" class="status-box fallback">Визначення статусу...</div>
-        <ul class="bridges" id="bridges"></ul>
-        <h3>Останні повідомлення</h3>
-        <ul id="feed"></ul>
-        <div class="action-container">
-            <button class="btn-update" id="update-btn">Оновити дані</button>
-            <a href="https://send.monobank.ua/jar/8VCdT8EKDc" target="_blank" rel="noopener" class="btn-donate">💛 Копійка на Перемогу!</a>
-            <a href="mailto:1y3yyy@gmail.com" class="btn-feedback">✉️ Зворотний зв'язок</a>
-        </div>
-        <div class="note" id="diag" style="display:none"></div>
-        <div class="note">Статус береться з повідомлень ОВА та міських сайтів. Офіційно: застосунок «Цифрове Запоріжжя».</div>
-    </div>
-    <script>
-        const L = { open:'Відкрито', closed:'Закрито', partial:'Обмежено', unknown:'Немає даних' };
-        const fmt = new Intl.DateTimeFormat('uk-UA', { day:'numeric', month:'short', hour:'2-digit', minute:'2-digit' });
-        const $ = id => document.getElementById(id);
-        function ago(t) { const m = Math.round((Date.now() - new Date(t)) / 6e4); if (m < 1) return 'щойно'; if (m < 60) return m + ' хв тому';
-                          const h = Math.floor(m / 60); return h < 24 ? h + ' год тому' : Math.floor(h / 24) + ' дн тому'; }
-        function el(tag, cls, txt) { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; }
-        function link(u, t) { const a = el('a', null, t); a.href = u; a.target = '_blank'; a.rel = 'noopener'; return a; }
+  <div class="container">
+    <header>
+      <h1>🌉 Мости Запоріжжя</h1>
+      <button class="theme-switch-3d" id="themeToggle" aria-label="Перемкнути тему">
+        <div class="theme-thumb" id="themeThumb">🌙</div>
+      </button>
+    </header>
 
-        async function load() {
-            try {
-                const d = await (await fetch('data/bridges.json?t=' + Date.now(), { cache: 'no-store' })).json();
-                const list = $('bridges'), feed = $('feed'); list.replaceChildren(); feed.replaceChildren();
-                for (const o of d.objects) {
-                    const li = el('li'), left = el('div'), meta = el('div', 'b-meta',
-                        o.since ? 'з ' + fmt.format(new Date(o.since)) + ' (' + ago(o.since) + ')' : 'Повідомлень за 3 дні немає');
-                    if (o.url) meta.append(' · ', link(o.url, o.src || 'джерело'));
-                    left.append(el('div', 'b-name', o.name), meta);
-                    li.append(left, el('div', 'status-slot ' + o.state, L[o.state])); list.append(li);
-                }
-                const n = d.objects.length, c = k => d.objects.filter(o => o.state === k).length;
-                const sb = $('status-box');
-                if (c('unknown') === n) { sb.className = 'status-box fallback'; sb.textContent = 'Немає свіжих даних'; }
-                else if (c('open') === n) { sb.className = 'status-box on'; sb.textContent = 'Усі переправи відкриті'; }
-                else if (c('closed')) { sb.className = 'status-box off'; sb.textContent = 'Закрито: ' + c('closed') + ' з ' + n; }
-                else { sb.className = 'status-box part'; sb.textContent = 'Є обмеження руху'; }
-                if (!d.events.length) feed.append(el('div', 'ev', 'Поки порожньо.'));
-                for (const e of d.events.slice(0, 12)) {
-                    const b = el('li', 'ev'); b.append(el('time', null, fmt.format(new Date(e.ts)) + ' · ' + e.src), e.text + ' ');
-                    if (e.url) b.append(link(e.url, 'відкрити')); feed.append(b);
-                }
-                const stale = d.generated && (Date.now() - new Date(d.generated)) > 45 * 6e4;
-                const bad = (d.sources || []).filter(x => !x.ok || !x.n);
-                $('diag').textContent = (d.sources || []).length ? 'Джерела: ' + d.sources.map(x => (x.ok ? '✓' : '✗') + ' ' + x.src + ' (' + x.n + ')').join(' · ') : '';
-                $('diag').style.display = bad.length ? 'block' : 'none';
-                $('upd').textContent = d.generated ? (stale ? '⚠️ Дані застаріли · оновлено ' : 'Оновлено ') + ago(d.generated) : 'Очікуємо перший запуск';
-            } catch (err) { $('upd').textContent = 'Не вдалося завантажити дані'; }
-        }
-        function applyTheme(t) { document.documentElement.dataset.theme = t; document.querySelector('meta[name=theme-color]').content = t === 'dark' ? '#0f172a' : '#f8fafc'; }
-        let theme = 'dark'; try { theme = localStorage.getItem('theme') || 'dark'; } catch (e) {}
-        applyTheme(theme);
-        $('theme-btn').onclick = () => { theme = theme === 'dark' ? 'light' : 'dark'; applyTheme(theme); try { localStorage.setItem('theme', theme); } catch (e) {} };
-        $('update-btn').onclick = load; load(); setInterval(load, 60000);
-        if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
-    </script>
+    <div id="bridgesContainer"></div>
+
+    <div class="actions-grid">
+      <button class="btn-3d btn-refresh" id="refreshBtn">🔄 Оновити статус</button>
+      
+      <a href="https://send.monobank.ua/jar/ВАШЕ_ПОСИЛАННЯ" target="_blank" rel="noopener" class="btn-3d btn-donate">
+        🫙 Підтримати
+      </a>
+
+      <a href="mailto:didiya983@gmail.com?subject=Мости%20Запоріжжя%20—%20Зворотний%20зв'язок" class="btn-3d btn-feedback">
+        ✉️ Зворотний зв'язок
+      </a>
+    </div>
+
+    <div class="meta-footer" id="lastUpdated">Завантаження статусу...</div>
+  </div>
+
+  <script>
+    const themeToggle = document.getElementById('themeToggle');
+    const themeThumb = document.getElementById('themeThumb');
+    const refreshBtn = document.getElementById('refreshBtn');
+
+    const DEFAULT_BRIDGES = [
+      { name: "ДніпроГЕС (Гребля)", status: "unknown", note: "Очікування оновлення даних" },
+      { name: "Арковий міст", status: "unknown", note: "Очікування оновлення даних" },
+      { name: "Новий вантовий міст", status: "unknown", note: "Очікування оновлення даних" },
+      { name: "Мости Преображенського", status: "unknown", note: "Очікування оновлення даних" },
+      { name: "Балочний міст (Старий Дніпро)", status: "unknown", note: "Очікування оновлення даних" }
+    ];
+
+    if (localStorage.getItem('theme') === 'light') {
+      document.body.classList.add('light-theme');
+      themeThumb.textContent = '☀️';
+    }
+
+    themeToggle.addEventListener('click', () => {
+      document.body.classList.toggle('light-theme');
+      const isLight = document.body.classList.contains('light-theme');
+      themeThumb.textContent = isLight ? '☀️' : '🌙';
+      localStorage.setItem('theme', isLight ? 'light' : 'dark');
+    });
+
+    function getStatusInfo(status) {
+      if (status === 'open') return { text: 'Проїзд відкрито', cls: 'status-open' };
+      if (status === 'closed') return { text: 'Рух перекрито', cls: 'status-closed' };
+      return { text: 'Уточнюється', cls: 'status-unknown' };
+    }
+
+    function renderBridges(bridgesList) {
+      const container = document.getElementById('bridgesContainer');
+      container.innerHTML = '';
+      bridgesList.forEach(bridge => {
+        const st = getStatusInfo(bridge.status);
+        const card = document.createElement('div');
+        card.className = 'bridge-card';
+        card.innerHTML = `
+          <div class="bridge-header">
+            <div class="bridge-title">${bridge.name}</div>
+            <span class="status-badge ${st.cls}">${st.text}</span>
+          </div>
+          <div class="consensus-note">${bridge.note}</div>
+        `;
+        container.appendChild(card);
+      });
+    }
+
+    async function loadStatus() {
+      const updatedEl = document.getElementById('lastUpdated');
+      try {
+        const res = await fetch(`./status.json?nocache=${Date.now()}`, {
+          cache: 'no-store'
+        });
+        if (!res.ok) throw new Error('status.json недоступний');
+        const data = await res.json();
+
+        const bridgesList = Object.values(data.bridges);
+        renderBridges(bridgesList.length ? bridgesList : DEFAULT_BRIDGES);
+        updatedEl.textContent = `Останнє оновлення: ${data.updated_at}`;
+      } catch (err) {
+        renderBridges(DEFAULT_BRIDGES);
+        updatedEl.textContent = 'Натисніть «Оновити статус» після першого запуску парсера';
+      }
+    }
+
+    refreshBtn.addEventListener('click', async () => {
+      refreshBtn.disabled = true;
+      refreshBtn.textContent = '⏳ Перевірка статусу...';
+      await loadStatus();
+      setTimeout(() => {
+        refreshBtn.textContent = '🔄 Оновити статус';
+        refreshBtn.disabled = false;
+      }, 450);
+    });
+
+    loadStatus();
+  </script>
 </body>
 </html>
