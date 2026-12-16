@@ -1,8 +1,10 @@
 import json
 import re
+import xml.etree.ElementTree as ET
 from concurrent.futures import ThreadPoolExecutor
-from datetime import datetime, timezone, timedelta
+from datetime import datetime, timezone
 from email.utils import parsedate_to_datetime
+from zoneinfo import ZoneInfo
 import requests
 from bs4 import BeautifulSoup
 
@@ -42,7 +44,6 @@ HEADERS = {
     "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36"
 }
 
-# Усі 5 мостів Запоріжжя
 BRIDGES_CONFIG = {
     "dniproges": {
         "name": "ДніпроГЕС (Гребля)",
@@ -101,8 +102,8 @@ def parse_tg_source(url):
                 "text": text_div.get_text(separator=" ").lower(),
                 "time": dt
             })
-    except Exception:
-        pass
+    except Exception as e:
+        print(f"[TG ERR] {url}: {e}")
     return posts
 
 
@@ -112,12 +113,12 @@ def parse_web_source(url):
         resp = requests.get(url, headers=HEADERS, timeout=12)
         if resp.status_code != 200:
             return posts
-        soup = BeautifulSoup(resp.content, "xml")
-        items = soup.find_all("item")[:20]
+        root = ET.fromstring(resp.content)
+        items = root.findall(".//item")[:20]
         for item in items:
-            title = item.find("title").get_text(strip=True) if item.find("title") else ""
-            desc = item.find("description").get_text(strip=True) if item.find("description") else ""
-            pub_date = item.find("pubDate").get_text(strip=True) if item.find("pubDate") else ""
+            title = (item.findtext("title") or "").strip()
+            desc = (item.findtext("description") or "").strip()
+            pub_date = (item.findtext("pubDate") or "").strip()
             if not pub_date:
                 continue
             try:
@@ -126,26 +127,25 @@ def parse_web_source(url):
                     dt = dt.replace(tzinfo=timezone.utc)
             except Exception:
                 continue
-            full_text = f"{title} {desc}".lower()
             posts.append({
-                "text": full_text,
+                "text": f"{title} {desc}".lower(),
                 "time": dt
             })
-    except Exception:
-        pass
+    except Exception as e:
+        print(f"[WEB ERR] {url}: {e}")
     return posts
 
 
 def fetch_all_messages():
     all_posts = []
     with ThreadPoolExecutor(max_workers=10) as executor:
-        tg_futures = [executor.submit(parse_tg_source, u) for u in TG_SOURCES]
-        web_futures = [executor.submit(parse_web_source, u) for u in WEB_SOURCES]
-        for f in tg_futures + web_futures:
+        futures = [executor.submit(parse_tg_source, u) for u in TG_SOURCES]
+        futures += [executor.submit(parse_web_source, u) for u in WEB_SOURCES]
+        for f in futures:
             all_posts.extend(f.result())
 
-    # Сортуємо всі повідомлення з 24 джерел суворо за часом (найновіші зверху)
     all_posts.sort(key=lambda x: x["time"], reverse=True)
+    print(f"Total parsed posts: {len(all_posts)}")
     return all_posts
 
 
@@ -168,10 +168,9 @@ def determine_bridge_status(posts, bridge_key, old_bridges):
     confirmed_status = prev_status
     note = "Очікування підтвердження (потрібно 2 збіги поспіль)"
 
-    # Беремо 2 найновіші за часом повідомлення по конкретному мосту
     if len(matched_signals) >= 2:
-        latest_1_state, latest_1_time = matched_signals[0]
-        latest_2_state, latest_2_time = matched_signals[1]
+        latest_1_state, _ = matched_signals[0]
+        latest_2_state, _ = matched_signals[1]
 
         if latest_1_state == latest_2_state:
             confirmed_status = latest_1_state
@@ -199,8 +198,7 @@ def main():
 
     posts = fetch_all_messages()
 
-    # Київський час (UTC+2 / UTC+3)
-    kyiv_tz = timezone(timedelta(hours=2))
+    kyiv_tz = ZoneInfo("Europe/Kyiv")
     now_str = datetime.now(kyiv_tz).strftime("%d.%m.%Y %H:%M")
 
     result = {
