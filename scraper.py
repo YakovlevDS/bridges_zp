@@ -1,4 +1,5 @@
 import json
+import os
 import re
 import xml.etree.ElementTree as ET
 from concurrent.futures import ThreadPoolExecutor
@@ -69,6 +70,18 @@ OPEN_PATTERNS = [
 ]
 
 
+PROXY = os.getenv("PROXY_URL")      # https://bridges-proxy.1d3ddd.workers.dev/
+PROXY_KEY = os.getenv("PROXY_KEY")  # той самий KEY, що у змінних воркера
+
+
+def http_get(url):
+    """Через Cloudflare-воркер, якщо задано PROXY_URL, інакше напряму."""
+    if PROXY:
+        return requests.get(PROXY, params={"key": PROXY_KEY, "url": url},
+                            headers=HEADERS, timeout=25)
+    return requests.get(url, headers=HEADERS, timeout=12)
+
+
 def clean(t):
     return re.sub(r"\s+", " ", t or "").strip()
 
@@ -77,7 +90,7 @@ def parse_tg(name):
     url = f"https://t.me/s/{name}"
     posts = []
     try:
-        r = requests.get(url, headers=HEADERS, timeout=12)
+        r = http_get(url)
         if r.status_code != 200:
             print(f"[TG {r.status_code}] {name}")
             return None
@@ -108,11 +121,13 @@ def parse_web(url):
     posts = []
     host = urlparse(url).netloc
     try:
-        r = requests.get(url, headers=HEADERS, timeout=12)
+        r = http_get(url)
         if r.status_code != 200:
             print(f"[WEB {r.status_code}] {host}")
             return None
-        root = ET.fromstring(r.content)
+        # воркер віддає текст у UTF-8, тому прибираємо XML-декларацію з іншим encoding
+        xml_text = re.sub(r"^\s*<\?xml[^>]*\?>", "", r.text)
+        root = ET.fromstring(xml_text.encode("utf-8"))
         for item in root.findall(".//item")[:20]:
             pub = (item.findtext("pubDate") or "").strip()
             if not pub:
