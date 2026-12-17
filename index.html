@@ -12,7 +12,6 @@
       --text: #f8fafc;
       --muted: #94a3b8;
     }
-
     body.light {
       --bg: linear-gradient(135deg, #e0f2fe, #f8fafc);
       --card: rgba(255, 255, 255, 0.85);
@@ -20,42 +19,28 @@
       --text: #0f172a;
       --muted: #475569;
     }
-
     * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, sans-serif; }
-
     body {
-      min-height: 100vh;
-      background: var(--bg);
-      color: var(--text);
-      display: flex;
-      justify-content: center;
-      padding: 20px 14px 40px;
+      min-height: 100vh; background: var(--bg); color: var(--text);
+      display: flex; justify-content: center; padding: 20px 14px 40px;
       transition: background 0.3s ease, color 0.3s ease;
     }
-
     .wrap { width: 100%; max-width: 540px; display: flex; flex-direction: column; gap: 14px; }
-
     header {
       display: flex; justify-content: space-between; align-items: center;
       padding: 14px 18px; border-radius: 18px;
       background: var(--card); border: 1px solid var(--border);
-      backdrop-filter: blur(12px);
-      box-shadow: 0 12px 28px rgba(0,0,0,0.2);
+      backdrop-filter: blur(12px); box-shadow: 0 12px 28px rgba(0,0,0,0.2);
     }
-
     h1 { font-size: 1.25rem; }
-
     .switch-3d {
       width: 64px; height: 32px; border-radius: 99px; border: 1px solid var(--border);
       background: #1e293b; position: relative; cursor: pointer;
-      box-shadow: inset 0 3px 6px rgba(0,0,0,0.5);
-      transition: background 0.3s ease;
+      box-shadow: inset 0 3px 6px rgba(0,0,0,0.5); transition: background 0.3s ease;
     }
     body.light .switch-3d { background: #7dd3fc; }
-
     .thumb-3d {
-      width: 24px; height: 24px; border-radius: 50%;
-      position: absolute; top: 3px; left: 4px;
+      width: 24px; height: 24px; border-radius: 50%; position: absolute; top: 3px; left: 4px;
       background: #fff; display: grid; place-items: center; font-size: 13px;
       box-shadow: 0 3px 6px rgba(0,0,0,0.35);
       transition: transform 0.35s cubic-bezier(0.34, 1.56, 0.64, 1);
@@ -63,58 +48,47 @@
     body.light .thumb-3d { transform: translateX(32px) rotate(360deg); }
 
     #list { display: flex; flex-direction: column; gap: 12px; }
-
     .card {
       padding: 16px 18px; border-radius: 18px;
       background: var(--card); border: 1px solid var(--border);
-      backdrop-filter: blur(12px);
-      box-shadow: 0 14px 26px rgba(0,0,0,0.18);
+      backdrop-filter: blur(12px); box-shadow: 0 14px 26px rgba(0,0,0,0.18);
       transition: transform 0.25s ease, box-shadow 0.25s ease;
     }
     .card:hover { transform: translateY(-4px) scale(1.01); box-shadow: 0 20px 34px rgba(0,0,0,0.28); }
-
     .row { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
     .name { font-weight: 700; font-size: 1.05rem; }
-
-    .badge {
-      padding: 5px 11px; border-radius: 10px; font-size: 0.78rem; font-weight: 700;
-      white-space: nowrap;
-    }
+    .badge { padding: 5px 11px; border-radius: 10px; font-size: 0.78rem; font-weight: 700; white-space: nowrap; }
     .open { background: rgba(16,185,129,0.2); color: #34d399; border: 1px solid #10b981; }
     .closed { background: rgba(239,68,68,0.2); color: #f87171; border: 1px solid #ef4444; }
     .unknown { background: rgba(245,158,11,0.2); color: #fbbf24; border: 1px solid #f59e0b; }
-
     .note { margin-top: 6px; font-size: 0.82rem; color: var(--muted); }
 
-    .btns { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 4px; }
+    .posts { margin-top: 10px; display: flex; flex-direction: column; gap: 8px; }
+    .post {
+      display: flex; gap: 9px; padding: 9px 11px; border-radius: 12px;
+      border: 1px solid var(--border); background: rgba(127,127,127,0.07);
+    }
+    .dot { flex: none; width: 9px; height: 9px; border-radius: 50%; margin-top: 5px; background: #f59e0b; }
+    .dot.open { background: #10b981; }
+    .dot.closed { background: #ef4444; }
+    .ptext { font-size: 0.85rem; line-height: 1.35; overflow-wrap: anywhere; }
+    .pmeta { margin-top: 3px; font-size: 0.74rem; color: var(--muted); }
+    .pmeta a { color: inherit; }
 
+    .btns { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 4px; }
     .btn-3d {
-      border: none; border-radius: 14px; padding: 13px 14px;
-      color: #fff; font-weight: 700; font-size: 0.92rem; text-decoration: none;
-      display: flex; align-items: center; justify-content: center; gap: 6px;
-      cursor: pointer; transition: transform 0.12s ease, box-shadow 0.12s ease;
+      border: none; border-radius: 14px; padding: 13px 14px; color: #fff; font-weight: 700;
+      font-size: 0.92rem; text-decoration: none; display: flex; align-items: center;
+      justify-content: center; gap: 6px; cursor: pointer;
+      transition: transform 0.12s ease, box-shadow 0.12s ease;
     }
     .btn-3d:active { transform: translateY(4px); }
-
-    .btn-update {
-      grid-column: span 2;
-      background: linear-gradient(135deg, #3b82f6, #2563eb);
-      box-shadow: 0 5px 0 #1d4ed8;
-    }
+    .btn-update { grid-column: span 2; background: linear-gradient(135deg, #3b82f6, #2563eb); box-shadow: 0 5px 0 #1d4ed8; }
     .btn-update:active { box-shadow: 0 1px 0 #1d4ed8; }
-
-    .btn-donate {
-      background: linear-gradient(135deg, #10b981, #059669);
-      box-shadow: 0 5px 0 #047857;
-    }
+    .btn-donate { background: linear-gradient(135deg, #10b981, #059669); box-shadow: 0 5px 0 #047857; }
     .btn-donate:active { box-shadow: 0 1px 0 #047857; }
-
-    .btn-mail {
-      background: linear-gradient(135deg, #8b5cf6, #6d28d9);
-      box-shadow: 0 5px 0 #5b21b6;
-    }
+    .btn-mail { background: linear-gradient(135deg, #8b5cf6, #6d28d9); box-shadow: 0 5px 0 #5b21b6; }
     .btn-mail:active { box-shadow: 0 1px 0 #5b21b6; }
-
     .time { text-align: center; font-size: 0.8rem; color: var(--muted); margin-top: 4px; }
   </style>
 </head>
@@ -140,12 +114,9 @@
 
   <script>
     const FALLBACK = [
-      { name: "ДніпроГЕС", status: "unknown", note: "Очікує оновлення" },
-      { name: "Арковий міст", status: "unknown", note: "Очікує оновлення" },
-      { name: "Новий вантовий міст", status: "unknown", note: "Очікує оновлення" },
-      { name: "Мости Преображенського", status: "unknown", note: "Очікує оновлення" },
-      { name: "Балочний міст", status: "unknown", note: "Очікує оновлення" }
-    ];
+      "ДніпроГЕС", "Арковий міст", "Новий вантовий міст",
+      "Мости Преображенського", "Балочний міст"
+    ].map(name => ({ name, status: "unknown", note: "Очікує оновлення", posts: [] }));
 
     const themeBtn = document.getElementById("themeBtn");
     const themeIcon = document.getElementById("themeIcon");
@@ -156,7 +127,6 @@
       document.body.classList.add("light");
       themeIcon.textContent = "☀️";
     }
-
     themeBtn.onclick = () => {
       document.body.classList.toggle("light");
       const isLight = document.body.classList.contains("light");
@@ -164,26 +134,47 @@
       localStorage.setItem("theme", isLight ? "light" : "dark");
     };
 
+    // тексти приходять із зовнішніх джерел — обов'язково екрануємо
+    const esc = s => String(s ?? "").replace(/[&<>"']/g, c =>
+      ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+    const safeUrl = u => /^https?:\/\//i.test(u || "") ? u : "";
+
     function badgeInfo(st) {
       if (st === "open") return { text: "Відкрито", cls: "open" };
       if (st === "closed") return { text: "Перекрито", cls: "closed" };
       return { text: "Уточнюється", cls: "unknown" };
     }
 
+    function postHtml(p) {
+      const url = safeUrl(p.url);
+      const src = url
+        ? `<a href="${esc(url)}" target="_blank" rel="noopener">${esc(p.source)}</a>`
+        : esc(p.source);
+      const cls = ["open", "closed"].includes(p.state) ? p.state : "unknown";
+      return `
+        <div class="post">
+          <span class="dot ${cls}"></span>
+          <div>
+            <div class="ptext">${esc(p.text)}</div>
+            <div class="pmeta">${src} · ${esc(p.time)}</div>
+          </div>
+        </div>`;
+    }
+
     function render(items) {
-      const list = document.getElementById("list");
-      list.innerHTML = "";
-      items.forEach(item => {
+      document.getElementById("list").innerHTML = items.map(item => {
         const info = badgeInfo(item.status);
-        list.innerHTML += `
+        const posts = (item.posts || []).slice(0, 2).map(postHtml).join("");
+        return `
           <div class="card">
             <div class="row">
-              <div class="name">${item.name}</div>
+              <div class="name">${esc(item.name)}</div>
               <span class="badge ${info.cls}">${info.text}</span>
             </div>
-            <div class="note">${item.note || ""}</div>
+            <div class="note">${esc(item.note)}</div>
+            ${posts ? `<div class="posts">${posts}</div>` : ""}
           </div>`;
-      });
+      }).join("");
     }
 
     async function loadJson() {
@@ -195,7 +186,8 @@
         const data = await r.json();
         const items = Object.values(data.bridges || {});
         render(items.length ? items : FALLBACK);
-        timeInfo.textContent = data.updated_at ? `Оновлено: ${data.updated_at}` : "Дані завантажено";
+        const src = data.sources_total ? ` · джерел: ${data.sources_ok}/${data.sources_total}` : "";
+        timeInfo.textContent = data.updated_at ? `Оновлено: ${data.updated_at}${src}` : "Дані завантажено";
       } catch {
         render(FALLBACK);
         timeInfo.textContent = "Файл status.json ще не сформовано через Actions";
