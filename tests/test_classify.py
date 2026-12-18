@@ -25,7 +25,6 @@ class Classify(unittest.TestCase):
             {"cable_bridge": "closed"})
 
     def test_screenshot_article(self):
-        # Арковий міст згадано лише в заголовку про об'їзд — статус не міняємо
         r = states("Об’їзд Аркового мосту, відключення світла й обстріли: як працює транспорт Запоріжжя 18 грудня. "
                    "Сьогодні, 18 грудня, громадський транспорт у Запоріжжі курсуватиме зі змінами — "
                    "через закритий проїзд греблею ДніпроГЕС.")
@@ -77,8 +76,8 @@ class LastKnown(unittest.TestCase):
     def test_status_persists_without_new_posts(self):
         prev = {"last_known": {"state": "closed", "text": "t", "time": "18.12.2026 07:06",
                                "ts": "2026-12-18T05:06:00+00:00", "source": "s", "url": "u"},
-                "posts": []}
-        r = S.determine_bridge([], "dniproges", prev, {})
+                "posts": list()}
+        r = S.determine_bridge(list(), "dniproges", prev, {})
         self.assertEqual(r["status"], "closed")
         self.assertEqual(r["last_known"]["time"], "18.12.2026 07:06")
 
@@ -90,22 +89,22 @@ class LastKnown(unittest.TestCase):
                 "time": "18.12.2026 10:00",
                 "ts": "2026-12-18T08:00:00+00:00",
                 "source": "@zaborzp",
-                "url": "https://t.me/s/zaborzp",
+                "url": "https://t.me",
             },
-            "posts": [],
+            "posts": list(),
         }
-        res = S.determine_bridge([], "cable_bridge", prev, {})
+        res = S.determine_bridge(list(), "cable_bridge", prev, {})
         self.assertEqual(res["status"], "partial")
 
     def test_newer_post_replaces(self):
-        prev = {"last_known": {"state": "closed", "ts": "2026-12-18T05:06:00+00:00"}, "posts": []}
+        prev = {"last_known": {"state": "closed", "ts": "2026-12-18T05:06:00+00:00"}, "posts": list()}
         post = {"text": "Греблю відкрито.", "raw": "Греблю відкрито.", "source": "s", "url": "u",
                 "time": datetime(2026, 12, 18, 9, 0, tzinfo=timezone.utc)}
         r = S.determine_bridge([post], "dniproges", prev, {})
         self.assertEqual(r["status"], "open")
 
     def test_older_post_does_not_override(self):
-        prev = {"last_known": {"state": "closed", "ts": "2026-12-18T09:00:00+00:00"}, "posts": []}
+        prev = {"last_known": {"state": "closed", "ts": "2026-12-18T09:00:00+00:00"}, "posts": list()}
         post = {"text": "Греблю відкрито.", "raw": "Греблю відкрито.", "source": "s", "url": "u",
                 "time": datetime(2026, 12, 18, 5, 0, tzinfo=timezone.utc)}
         self.assertEqual(S.determine_bridge([post], "dniproges", prev, {})["status"], "closed")
