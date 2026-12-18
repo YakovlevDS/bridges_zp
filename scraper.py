@@ -195,4 +195,217 @@ def parse_web(url):
                 "source": host,
                 "url": clean(item.findtext("link")) or url,
             })
-    
+    except Exception as e:
+        print(f"[WEB ERR] {host}: {e}")
+        return None
+    return posts
+
+
+def fetch_all():
+    jobs = [(parse_tg, n) for n in TG_CHANNELS] + [(parse_web, u) for u in WEB_FEEDS]
+    all_posts, ok = [], 0
+    with ThreadPoolExecutor(max_workers=15) as ex:
+        for res in [f.result() for f in [ex.submit(fn, a) for fn, a in jobs]]:
+            if res is not None:
+                ok += 1
+                all_posts.extend(res)
+    # найновіші першими + прибираємо дублі (одна новина в кількох джерелах)
+    all_posts.sort(key=lambda p: p["time"], reverse=True)
+    seen, unique = set(), []
+    for p in all_posts:
+        key = re.sub(r"\W+", "", p["text"].lower())[:80]
+        if key not in seen:
+            seen.add(key)
+            unique.append(p)
+    print(f"Sources OK: {ok}/{len(jobs)}, posts: {len(unique)}")
+    return unique, ok, len(jobs)
+
+
+def _state(clause):
+    """Стан у фрагменті: виграє остання згадка з урахуванням заперечень."""
+    best = None
+    for state, rx in (("closed", CLOSED), ("open", OPEN), ("partial", PARTIAL)):
+        for m in rx.finditer(clause):
+            prefix = clause[max(0, m.start() - 28):m.start()]
+            if NEG_WINDOW.search(prefix):
+                continue
+            if best is None or m.start() > best[0]:
+                best = (m.start(), state)
+    return best[1] if best else None
+
+
+def _objects(clause):
+    keys = [k for k, rxs in OBJ_RX.items() if any(r.search(clause) for r in rxs)]
+    if ALL_BRIDGES.search(clause):
+        keys += [k for k in BRIDGE_KEYS if k not in keys]
+    return keys
+
+
+def classify(text):
+    """Повертає {ключ: {"state", "sentence"}} — останній стан кожного обʼєкта в повідомленні."""
+    result = {}
+    for sent in SENT_SPLIT.split(text or ""):
+        low = sent.lower().strip()
+        if not low or IGNORE.search(low):
+            continue
+        m = DETOUR.search(low)
+        if m:                       # відкидаємо все після «об'їзд…»
+            low = low[:m.start()]
+        for clause in CLAUSE_SPLIT.split(low):
+            state = _state(clause)
+            if not state:
+                continue
+            for k in _objects(clause):
+                result[k] = {"state": state, "sentence": clean(sent)}
+    return result
+
+
+def _short(t):
+    return t[:SNIPPET_LEN] + ("…" if len(t) > SNIPPET_LEN else "")
+
+
+def _fmt(dt):
+    return dt.astimezone(KYIV).strftime("%d.%m.%Y %H:%M")
+
+
+def _ts_of(item):
+    return (item or {}).get("ts") or ""
+
+
+def determine_bridge(posts, key, prev, cache):
+    signals = []
+    for p in posts:  # вже відсортовані: найновіші першими
+        res = cache.setdefault(id(p), classify(p.get("raw") or p["text"]))
+        hit = res.get(key)
+        if not hit:
+            continue
+        signals.append({
+            "state": hit["state"],
+            "text": _short(hit["sentence"]),
+            "time": _fmt(p["time"]),
+            "ts": p["time"].astimezone(timezone.utc).isoformat(),
+            "source": p["source"],
+            "url": p["url"],
+        })
+        if len(signals) == SHOW_POSTS:
+            break
+
+    # ── останній відомий статус зберігається між запусками ──
+    last = prev.get("last_known")
+    if not last and prev.get("posts"):          # міграція зі старого формату
+        old = prev["posts"][0]
+        if old.get("state") in ("open", "closed", "partial"):
+            last = {
+                "state": old["state"],
+                "text": old.get("text", ""),
+                "time": old.get("time", ""),
+                "ts": old.get("ts"),
+                "source": old.get("source", ""),
+                "url": old.get("url", ""),
+            }
+    if signals and (not last or not last.get("ts") or signals[0]["ts"] >= last["ts"]):
+        last = signals[0]
+        note = f"За останнім повідомленням ({last['time']})"
+    elif last:
+        note = "Нових повідомлень немає — показано останній відомий статус"
+    else:
+        note = "Повідомлень про перекриття не знайдено — вважаємо відкритим"
+
+    # два найновіші повідомлення: нові + раніше збережені, без дублів
+    pool, seen = [], set()
+    for p in signals + prev.get("posts", []):
+        k = (p.get("url"), (p.get("text") or "")[:50])
+        if k not in seen:
+            seen.add(k)
+            pool.append(p)
+    pool.sort(key=_ts_of, reverse=True)
+
+    status = (
+        last["state"]
+        if last and last.get("state") in ("open", "closed", "partial")
+        else "open"
+    )
+    return {
+        "name": NAMES[key],
+        "status": status,
+        "note": note,
+        "last_known": last,
+        "posts": pool[:SHOW_POSTS],
+    }
+
+
+def _status_url():
+    repo = os.getenv("GITHUB_REPOSITORY", "YakovlevDS/bridges_zp")
+    owner, name = repo.split("/", 1)
+    return os.getenv("PREV_STATUS_URL",
+                     f"https://{owner.lower()}.github.io/{name}/status.json")
+
+
+def load_prev_payload():
+    """Завантажує попередній повний status.json (з сайту або локально)."""
+    for i in range(3):
+        try:
+            r = requests.get(
+                _status_url(),
+                params={"t": int(time.time())},
+                headers=HEADERS,
+                timeout=20,
+            )
+            if r.status_code == 404:
+                break
+            r.raise_for_status()
+            data = r.json()
+            if isinstance(data, dict) and isinstance(data.get("bridges"), dict):
+                return data
+        except Exception as e:
+            print(f"[PREV] спроба {i + 1}: {e}")
+            time.sleep(3 * (i + 1))
+    try:
+        with open("status.json", "r", encoding="utf-8") as f:
+            data = json.load(f)
+            if isinstance(data, dict) and isinstance(data.get("bridges"), dict):
+                return data
+    except (FileNotFoundError, json.JSONDecodeError):
+        pass
+    return {}
+
+
+def main():
+    prev_payload = load_prev_payload()
+    prev = prev_payload.get("bridges", {})
+    posts, ok, total = fetch_all()
+    now = datetime.now(KYIV)
+
+    if ok == 0 and prev:
+        result = {
+            "updated_at": prev_payload.get("updated_at") or now.strftime("%d.%m.%Y %H:%M"),
+            "updated_ts": prev_payload.get("updated_ts") or now.astimezone(timezone.utc).isoformat(),
+            "checked_at": now.strftime("%d.%m.%Y %H:%M"),
+            "checked_ts": now.astimezone(timezone.utc).isoformat(),
+            "sources_ok": 0,
+            "sources_total": total,
+            "warning": "Усі джерела повернули помилку (403) — збережено попередні статуси",
+            "bridges": prev,
+        }
+        with open("status.json", "w", encoding="utf-8") as f:
+            json.dump(result, f, ensure_ascii=False, indent=2)
+        print("[WARN] ok == 0, попередні статуси збережено")
+        return
+
+    cache = {}
+    result = {
+        "updated_at": now.strftime("%d.%m.%Y %H:%M"),
+        "updated_ts": now.astimezone(timezone.utc).isoformat(),
+        "sources_ok": ok,
+        "sources_total": total,
+        "bridges": {
+            k: determine_bridge(posts, k, prev.get(k, {}), cache)
+            for k, _, _ in OBJECTS
+        },
+    }
+    with open("status.json", "w", encoding="utf-8") as f:
+        json.dump(result, f, ensure_ascii=False, indent=2)
+
+
+if __name__ == "__main__":
+    main()
