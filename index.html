@@ -4,6 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Мости Запоріжжя</title>
+  <link rel="manifest" href="./manifest.webmanifest" />
   <style>
     :root {
       --bg: linear-gradient(135deg, #0f172a, #1e293b);
@@ -27,14 +28,22 @@
     }
     .wrap { width: 100%; max-width: 540px; display: flex; flex-direction: column; gap: 14px; }
     header {
-      display: flex; justify-content: space-between; align-items: center;
+      display: flex; justify-content: space-between; align-items: center; gap: 12px;
       padding: 14px 18px; border-radius: 18px;
       background: var(--card); border: 1px solid var(--border);
       backdrop-filter: blur(12px); box-shadow: 0 12px 28px rgba(0,0,0,0.2);
     }
     h1 { font-size: 1.25rem; }
+    .summary {
+      display: flex; gap: 8px; flex-wrap: wrap;
+      font-size: 0.78rem; color: var(--muted);
+    }
+    .pill {
+      padding: 4px 10px; border-radius: 999px;
+      background: var(--card); border: 1px solid var(--border);
+    }
     .switch-3d {
-      width: 64px; height: 32px; border-radius: 99px; border: 1px solid var(--border);
+      flex: none; width: 64px; height: 32px; border-radius: 99px; border: 1px solid var(--border);
       background: #1e293b; position: relative; cursor: pointer;
       box-shadow: inset 0 3px 6px rgba(0,0,0,0.5); transition: background 0.3s ease;
     }
@@ -54,26 +63,32 @@
       backdrop-filter: blur(12px); box-shadow: 0 14px 26px rgba(0,0,0,0.18);
       transition: transform 0.25s ease, box-shadow 0.25s ease;
     }
-    .card:hover { transform: translateY(-4px) scale(1.01); box-shadow: 0 20px 34px rgba(0,0,0,0.28); }
-    .row { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
-    .name { font-weight: 700; font-size: 1.05rem; }
-    .badge { padding: 5px 11px; border-radius: 10px; font-size: 0.78rem; font-weight: 700; white-space: nowrap; }
+    .card:hover { transform: translateY(-3px); box-shadow: 0 20px 34px rgba(0,0,0,0.28); }
+    .row { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
+    .name { font-weight: 700; font-size: 1.05rem; line-height: 1.25; }
+    .badge {
+      flex: none; padding: 5px 11px; border-radius: 10px;
+      font-size: 0.78rem; font-weight: 700; white-space: nowrap;
+    }
     .open { background: rgba(16,185,129,0.2); color: #34d399; border: 1px solid #10b981; }
     .closed { background: rgba(239,68,68,0.2); color: #f87171; border: 1px solid #ef4444; }
     .partial { background: rgba(249,115,22,0.2); color: #fb923c; border: 1px solid #f97316; }
     .unknown { background: rgba(245,158,11,0.2); color: #fbbf24; border: 1px solid #f59e0b; }
-    .lk { margin-top: 8px; font-size: 0.86rem; line-height: 1.35; }
-    .lk b { font-weight: 700; }
+    .lk { margin-top: 8px; font-size: 0.85rem; line-height: 1.35; }
     .lk .ago { color: var(--muted); }
     .warn { color: #fbbf24; }
-    .note { margin-top: 6px; font-size: 0.82rem; color: var(--muted); }
+    .note { margin-top: 5px; font-size: 0.8rem; color: var(--muted); }
 
     .posts { margin-top: 10px; display: flex; flex-direction: column; gap: 8px; }
     .post {
       display: flex; gap: 9px; padding: 9px 11px; border-radius: 12px;
-      border: 1px solid var(--border); background: rgba(127,127,127,0.07);
+      border: 1px solid var(--border); border-left: 3px solid #f59e0b;
+      background: rgba(127,127,127,0.07);
     }
-    .dot { flex: none; width: 9px; height: 9px; border-radius: 50%; margin-top: 5px; background: #f59e0b; }
+    .post.open { border-left-color: #10b981; }
+    .post.closed { border-left-color: #ef4444; }
+    .post.partial { border-left-color: #f97316; }
+    .dot { flex: none; width: 8px; height: 8px; border-radius: 50%; margin-top: 6px; background: #f59e0b; }
     .dot.open { background: #10b981; }
     .dot.closed { background: #ef4444; }
     .dot.partial { background: #f97316; }
@@ -83,7 +98,7 @@
 
     .btns { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 4px; }
     .btn-3d {
-      border: none; border-radius: 14px; padding: 13px 14px; color: #fff; font-weight: 700;
+      border: none; border-radius: 14px; padding: 12px 14px; color: #fff; font-weight: 700;
       font-size: 0.92rem; text-decoration: none; display: flex; align-items: center;
       justify-content: center; gap: 6px; cursor: pointer;
       transition: transform 0.12s ease, box-shadow 0.12s ease;
@@ -108,6 +123,7 @@
       </button>
     </header>
 
+    <div class="summary" id="summaryBar"></div>
     <div id="list"></div>
 
     <div class="btns">
@@ -121,14 +137,16 @@
 
   <script>
     const FALLBACK = [
-      "ДніпроГЕС", "Арковий міст", "Новий вантовий міст",
-      "Мости Преображенського", "Балочний міст"
+      "ДніпроГЕС (Гребля)", "Арковий міст", "Новий вантовий міст",
+      "Мости Преображенського", "Балочний міст (Старий Дніпро)"
     ].map(name => ({ name, status: "unknown", note: "Очікує оновлення", posts: [] }));
 
     const themeBtn = document.getElementById("themeBtn");
     const themeIcon = document.getElementById("themeIcon");
     const updateBtn = document.getElementById("updateBtn");
     const timeInfo = document.getElementById("timeInfo");
+    const summaryBar = document.getElementById("summaryBar");
+    const listEl = document.getElementById("list");
 
     if (localStorage.getItem("theme") === "light") {
       document.body.classList.add("light");
@@ -141,7 +159,6 @@
       localStorage.setItem("theme", isLight ? "light" : "dark");
     };
 
-    // тексти приходять із зовнішніх джерел — обов'язково екрануємо
     const esc = s => String(s ?? "").replace(/[&<>"']/g, c =>
       ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
     const safeUrl = u => /^https?:\/\//i.test(u || "") ? u : "";
@@ -149,16 +166,16 @@
     function badgeInfo(st) {
       if (st === "open") return { text: "Відкрито", cls: "open" };
       if (st === "closed") return { text: "Перекрито", cls: "closed" };
-      if (st === "partial") return { text: "Перекрито", cls: "closed" };
-      return { text: "Відкрито", cls: "open" };
+      if (st === "partial") return { text: "Обмежено", cls: "partial" };
+      return { text: "Невідомо", cls: "unknown" };
     }
 
-    const STALE_STATUS_H = 12;   // статус старіший за 12 год — попереджаємо
-    const STALE_DATA_MIN = 30;   // дані сайту не оновлювались 30+ хв — попереджаємо
+    const STALE_STATUS_H = 12;
+    const STALE_DATA_MIN = 30;
 
     function ago(ts) {
       const t = Date.parse(ts || "");
-      if (isNaN(t)) return { text: "", hours: 0 };
+      if (isNaN(t)) return { text: "", hours: 0, min: 0 };
       const min = Math.max(0, Math.round((Date.now() - t) / 60000));
       const h = min / 60;
       let text;
@@ -176,7 +193,7 @@
         : esc(p.source);
       const cls = ["open", "closed", "partial"].includes(p.state) ? p.state : "unknown";
       return `
-        <div class="post">
+        <div class="post ${cls}">
           <span class="dot ${cls}"></span>
           <div>
             <div class="ptext">${esc(p.text)}</div>
@@ -185,18 +202,28 @@
         </div>`;
     }
 
-    function lastKnownHtml(item, info) {
+    function lastKnownHtml(item) {
       const lk = item.last_known;
-      if (!lk) return "";
+      if (!lk || !lk.time) return "";
       const a = ago(lk.ts);
       const stale = a.hours > STALE_STATUS_H
         ? ` <span class="warn">⚠️ може бути застарілим</span>` : "";
-      return `<div class="lk">Останній відомий статус: <b>${info.text}</b><br>
-        <span class="ago">${esc(lk.time)}${a.text ? " · " + a.text : ""}</span>${stale}</div>`;
+      return `<div class="lk"><span class="ago">Останнє повідомлення: ${esc(lk.time)}${a.text ? " · " + a.text : ""}</span>${stale}</div>`;
+    }
+
+    function renderSummary(items) {
+      const counts = { open: 0, partial: 0, closed: 0, unknown: 0 };
+      items.forEach(i => { counts[counts[i.status] !== undefined ? i.status : "unknown"]++; });
+      summaryBar.innerHTML = `
+        <span class="pill">Відкрито: ${counts.open}</span>
+        <span class="pill">Обмежено: ${counts.partial}</span>
+        <span class="pill">Перекрито: ${counts.closed}</span>
+      `;
     }
 
     function render(items) {
-      document.getElementById("list").innerHTML = items.map(item => {
+      renderSummary(items);
+      listEl.innerHTML = items.map(item => {
         const info = badgeInfo(item.status);
         const posts = (item.posts || []).slice(0, 2).map(postHtml).join("");
         return `
@@ -205,8 +232,8 @@
               <div class="name">${esc(item.name)}</div>
               <span class="badge ${info.cls}">${info.text}</span>
             </div>
-            ${lastKnownHtml(item, info)}
-            <div class="note">${esc(item.note)}</div>
+            ${lastKnownHtml(item)}
+            ${item.note ? `<div class="note">${esc(item.note)}</div>` : ""}
             ${posts ? `<div class="posts">${posts}</div>` : ""}
           </div>`;
       }).join("");
@@ -246,10 +273,12 @@
 
     updateBtn.onclick = loadJson;
     loadJson();
-    // PWA живе у памʼяті — тому оновлюємось самі: кожні 5 хв і при поверненні в застосунок
     setInterval(loadJson, 5 * 60 * 1000);
-    setInterval(() => { render(Object.values((lastData && lastData.bridges) || {})); showTime(); }, 60 * 1000);
+    setInterval(showTime, 60 * 1000);
     document.addEventListener("visibilitychange", () => { if (!document.hidden) loadJson(); });
+    if ("serviceWorker" in navigator) {
+      window.addEventListener("load", () => navigator.serviceWorker.register("./sw.js").catch(() => null));
+    }
   </script>
 </body>
 </html>
