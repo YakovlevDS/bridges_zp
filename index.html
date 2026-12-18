@@ -1,284 +1,432 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="uk">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <meta name="theme-color" content="#0f172a" />
   <title>Мости Запоріжжя</title>
   <link rel="manifest" href="./manifest.webmanifest" />
   <style>
     :root {
-      --bg: linear-gradient(135deg, #0f172a, #1e293b);
-      --card: rgba(30, 41, 59, 0.72);
-      --border: rgba(255, 255, 255, 0.14);
+      --bg: #0f172a;
+      --card: rgba(30, 41, 59, 0.88);
+      --card-border: rgba(148, 163, 184, 0.22);
       --text: #f8fafc;
       --muted: #94a3b8;
+      --open-bg: rgba(16, 185, 129, 0.16);
+      --open-fg: #34d399;
+      --open-bd: rgba(16, 185, 129, 0.45);
+      --partial-bg: rgba(245, 158, 11, 0.16);
+      --partial-fg: #fbbf24;
+      --partial-bd: rgba(245, 158, 11, 0.45);
+      --closed-bg: rgba(239, 68, 68, 0.18);
+      --closed-fg: #f87171;
+      --closed-bd: rgba(239, 68, 68, 0.5);
+      --unknown-bg: rgba(148, 163, 184, 0.16);
+      --unknown-fg: #cbd5e1;
+      --unknown-bd: rgba(148, 163, 184, 0.35);
+      --warn-bg: rgba(245, 158, 11, 0.14);
+      --warn-bd: rgba(245, 158, 11, 0.45);
+      --warn-fg: #fde68a;
     }
+
     body.light {
-      --bg: linear-gradient(135deg, #e0f2fe, #f8fafc);
-      --card: rgba(255, 255, 255, 0.85);
-      --border: rgba(15, 23, 42, 0.12);
+      --bg: #eef2ff;
+      --card: rgba(255, 255, 255, 0.9);
+      --card-border: rgba(15, 23, 42, 0.12);
       --text: #0f172a;
       --muted: #475569;
+      --open-bg: rgba(16, 185, 129, 0.14);
+      --open-fg: #047857;
+      --partial-bg: rgba(245, 158, 11, 0.16);
+      --partial-fg: #b45309;
+      --closed-bg: rgba(239, 68, 68, 0.14);
+      --closed-fg: #b91c1c;
+      --unknown-bg: rgba(100, 116, 139, 0.14);
+      --unknown-fg: #334155;
+      --warn-bg: rgba(245, 158, 11, 0.16);
+      --warn-fg: #92400e;
     }
-    * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, sans-serif; }
+
+    * { box-sizing: border-box; }
+
     body {
-      min-height: 100vh; background: var(--bg); color: var(--text);
-      display: flex; justify-content: center; padding: 20px 14px 40px;
-      transition: background 0.3s ease, color 0.3s ease;
+      margin: 0;
+      min-height: 100vh;
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      background:
+        radial-gradient(circle at 15% 10%, rgba(59, 130, 246, 0.22), transparent 45%),
+        radial-gradient(circle at 85% 20%, rgba(168, 85, 247, 0.18), transparent 45%),
+        var(--bg);
+      color: var(--text);
+      padding: 16px;
     }
-    .wrap { width: 100%; max-width: 540px; display: flex; flex-direction: column; gap: 14px; }
-    header {
-      display: flex; justify-content: space-between; align-items: center; gap: 12px;
-      padding: 14px 18px; border-radius: 18px;
-      background: var(--card); border: 1px solid var(--border);
-      backdrop-filter: blur(12px); box-shadow: 0 12px 28px rgba(0,0,0,0.2);
+
+    .wrap {
+      max-width: 640px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
     }
-    h1 { font-size: 1.25rem; }
+
+    .header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 14px 16px;
+      border-radius: 18px;
+      background: var(--card);
+      border: 1px solid var(--card-border);
+      backdrop-filter: blur(12px);
+    }
+
+    .title {
+      font-size: 1.2rem;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .switch {
+      width: 56px;
+      height: 30px;
+      border-radius: 999px;
+      border: 1px solid var(--card-border);
+      background: rgba(15, 23, 42, 0.45);
+      position: relative;
+      cursor: pointer;
+      padding: 0;
+    }
+
+    .switch::after {
+      content: "🌙";
+      position: absolute;
+      top: 2px;
+      left: 3px;
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      background: #f8fafc;
+      color: #0f172a;
+      display: grid;
+      place-items: center;
+      font-size: 13px;
+      transition: transform 0.2s ease;
+    }
+
+    body.light .switch::after {
+      content: "☀️";
+      transform: translateX(25px);
+    }
+
     .summary {
-      display: flex; gap: 8px; flex-wrap: wrap;
-      font-size: 0.78rem; color: var(--muted);
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
     }
+
     .pill {
-      padding: 4px 10px; border-radius: 999px;
-      background: var(--card); border: 1px solid var(--border);
+      text-align: center;
+      padding: 8px 10px;
+      border-radius: 999px;
+      font-size: 0.88rem;
+      font-weight: 600;
+      border: 1px solid transparent;
     }
-    .switch-3d {
-      flex: none; width: 64px; height: 32px; border-radius: 99px; border: 1px solid var(--border);
-      background: #1e293b; position: relative; cursor: pointer;
-      box-shadow: inset 0 3px 6px rgba(0,0,0,0.5); transition: background 0.3s ease;
-    }
-    body.light .switch-3d { background: #7dd3fc; }
-    .thumb-3d {
-      width: 24px; height: 24px; border-radius: 50%; position: absolute; top: 3px; left: 4px;
-      background: #fff; display: grid; place-items: center; font-size: 13px;
-      box-shadow: 0 3px 6px rgba(0,0,0,0.35);
-      transition: transform 0.35s cubic-bezier(0.34, 1.56, 0.64, 1);
-    }
-    body.light .thumb-3d { transform: translateX(32px) rotate(360deg); }
 
-    #list { display: flex; flex-direction: column; gap: 12px; }
+    .pill.open { background: var(--open-bg); color: var(--open-fg); border-color: var(--open-bd); }
+    .pill.partial { background: var(--partial-bg); color: var(--partial-fg); border-color: var(--partial-bd); }
+    .pill.closed { background: var(--closed-bg); color: var(--closed-fg); border-color: var(--closed-bd); }
+
+    .warning {
+      padding: 10px 14px;
+      border-radius: 14px;
+      background: var(--warn-bg);
+      border: 1px solid var(--warn-bd);
+      color: var(--warn-fg);
+      font-size: 0.88rem;
+      display: none;
+    }
+
     .card {
-      padding: 16px 18px; border-radius: 18px;
-      background: var(--card); border: 1px solid var(--border);
-      backdrop-filter: blur(12px); box-shadow: 0 14px 26px rgba(0,0,0,0.18);
-      transition: transform 0.25s ease, box-shadow 0.25s ease;
+      padding: 14px 16px;
+      border-radius: 18px;
+      background: var(--card);
+      border: 1px solid var(--card-border);
+      backdrop-filter: blur(12px);
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
     }
-    .card:hover { transform: translateY(-3px); box-shadow: 0 20px 34px rgba(0,0,0,0.28); }
-    .row { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
-    .name { font-weight: 700; font-size: 1.05rem; line-height: 1.25; }
+
+    .card-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .bridge-name {
+      font-size: 1.04rem;
+      font-weight: 700;
+    }
+
     .badge {
-      flex: none; padding: 5px 11px; border-radius: 10px;
-      font-size: 0.78rem; font-weight: 700; white-space: nowrap;
+      padding: 4px 12px;
+      border-radius: 999px;
+      font-size: 0.84rem;
+      font-weight: 700;
+      border: 1px solid transparent;
+      white-space: nowrap;
     }
-    .open { background: rgba(16,185,129,0.2); color: #34d399; border: 1px solid #10b981; }
-    .closed { background: rgba(239,68,68,0.2); color: #f87171; border: 1px solid #ef4444; }
-    .partial { background: rgba(249,115,22,0.2); color: #fb923c; border: 1px solid #f97316; }
-    .unknown { background: rgba(245,158,11,0.2); color: #fbbf24; border: 1px solid #f59e0b; }
-    .lk { margin-top: 8px; font-size: 0.85rem; line-height: 1.35; }
-    .lk .ago { color: var(--muted); }
-    .warn { color: #fbbf24; }
-    .note { margin-top: 5px; font-size: 0.8rem; color: var(--muted); }
 
-    .posts { margin-top: 10px; display: flex; flex-direction: column; gap: 8px; }
+    .badge.open { background: var(--open-bg); color: var(--open-fg); border-color: var(--open-bd); }
+    .badge.partial { background: var(--partial-bg); color: var(--partial-fg); border-color: var(--partial-bd); }
+    .badge.closed { background: var(--closed-bg); color: var(--closed-fg); border-color: var(--closed-bd); }
+    .badge.unknown { background: var(--unknown-bg); color: var(--unknown-fg); border-color: var(--unknown-bd); }
+
+    .note {
+      font-size: 0.9rem;
+      color: var(--muted);
+      line-height: 1.35;
+    }
+
+    .posts {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      margin-top: 2px;
+    }
+
     .post {
-      display: flex; gap: 9px; padding: 9px 11px; border-radius: 12px;
-      border: 1px solid var(--border); border-left: 3px solid #f59e0b;
-      background: rgba(127,127,127,0.07);
+      padding: 8px 10px;
+      border-radius: 12px;
+      background: rgba(15, 23, 42, 0.25);
+      border: 1px solid var(--card-border);
+      font-size: 0.84rem;
+      line-height: 1.35;
     }
-    .post.open { border-left-color: #10b981; }
-    .post.closed { border-left-color: #ef4444; }
-    .post.partial { border-left-color: #f97316; }
-    .dot { flex: none; width: 8px; height: 8px; border-radius: 50%; margin-top: 6px; background: #f59e0b; }
-    .dot.open { background: #10b981; }
-    .dot.closed { background: #ef4444; }
-    .dot.partial { background: #f97316; }
-    .ptext { font-size: 0.85rem; line-height: 1.35; overflow-wrap: anywhere; }
-    .pmeta { margin-top: 3px; font-size: 0.74rem; color: var(--muted); }
-    .pmeta a { color: inherit; }
 
-    .btns { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 4px; }
-    .btn-3d {
-      border: none; border-radius: 14px; padding: 12px 14px; color: #fff; font-weight: 700;
-      font-size: 0.92rem; text-decoration: none; display: flex; align-items: center;
-      justify-content: center; gap: 6px; cursor: pointer;
-      transition: transform 0.12s ease, box-shadow 0.12s ease;
+    body.light .post {
+      background: rgba(15, 23, 42, 0.04);
     }
-    .btn-3d:active { transform: translateY(4px); }
-    .btn-update { grid-column: span 2; background: linear-gradient(135deg, #3b82f6, #2563eb); box-shadow: 0 5px 0 #1d4ed8; }
-    .btn-update:active { box-shadow: 0 1px 0 #1d4ed8; }
-    .btn-donate { background: linear-gradient(135deg, #10b981, #059669); box-shadow: 0 5px 0 #047857; }
-    .btn-donate:active { box-shadow: 0 1px 0 #047857; }
-    .btn-mail { background: linear-gradient(135deg, #8b5cf6, #6d28d9); box-shadow: 0 5px 0 #5b21b6; }
-    .btn-mail:active { box-shadow: 0 1px 0 #5b21b6; }
-    .time.stale { color: #fbbf24; }
-    .time { text-align: center; font-size: 0.8rem; color: var(--muted); margin-top: 4px; }
+
+    .post-meta {
+      display: flex;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 0.76rem;
+      color: var(--muted);
+      margin-top: 4px;
+    }
+
+    .post-meta a {
+      color: #60a5fa;
+      text-decoration: none;
+    }
+
+    .actions {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      margin-top: 4px;
+    }
+
+    .row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    button, .btn-link {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      width: 100%;
+      padding: 13px 16px;
+      border-radius: 14px;
+      border: none;
+      font-size: 0.98rem;
+      font-weight: 700;
+      color: #fff;
+      text-decoration: none;
+      cursor: pointer;
+    }
+
+    .btn-refresh { background: linear-gradient(135deg, #2563eb, #3b82f6); }
+    .btn-donate { background: linear-gradient(135deg, #059669, #10b981); }
+    .btn-contact { background: linear-gradient(135deg, #7c3aed, #9333ea); }
+
+    .footer {
+      text-align: center;
+      font-size: 0.82rem;
+      color: var(--muted);
+      padding: 4px 0 12px;
+      line-height: 1.45;
+    }
   </style>
 </head>
 <body>
   <div class="wrap">
-    <header>
-      <h1>🌉 Мости Запоріжжя</h1>
-      <button class="switch-3d" id="themeBtn" aria-label="Тема">
-        <span class="thumb-3d" id="themeIcon">🌙</span>
-      </button>
-    </header>
-
-    <div class="summary" id="summaryBar"></div>
-    <div id="list"></div>
-
-    <div class="btns">
-      <button class="btn-3d btn-update" id="updateBtn">🔄 Оновити статус</button>
-      <a class="btn-3d btn-donate" href="https://send.monobank.ua/jar/ВАШЕ_ПОСИЛАННЯ" target="_blank" rel="noopener">🫙 Донат</a>
-      <a class="btn-3d btn-mail" href="mailto:didiya983@gmail.com?subject=Мости%20Запоріжжя">✉️ Зв'язок</a>
+    <div class="header">
+      <div class="title">🌉 Мости Запоріжжя</div>
+      <button id="themeToggle" class="switch" type="button" aria-label="Змінити тему"></button>
     </div>
 
-    <div class="time" id="timeInfo">Завантаження...</div>
+    <div class="summary">
+      <div class="pill open">Відкрито: <span id="cntOpen">0</span></div>
+      <div class="pill partial">Обмежено: <span id="cntPartial">0</span></div>
+      <div class="pill closed">Перекрито: <span id="cntClosed">0</span></div>
+    </div>
+
+    <div id="warningBox" class="warning"></div>
+
+    <div id="bridgesList" class="wrap" style="padding:0;gap:10px;"></div>
+
+    <div class="actions">
+      <button id="refreshBtn" class="btn-refresh" type="button">↻ Оновити статус</button>
+      <div class="row">
+        <a class="btn-link btn-donate" href="https://send.monobank.ua/" target="_blank" rel="noopener">🫙 Донат</a>
+        <a class="btn-link btn-contact" href="mailto:yakovlev.ds@example.com">✉️ Зв'язок</a>
+      </div>
+    </div>
+
+    <div id="footerInfo" class="footer">Очікування даних...</div>
   </div>
 
   <script>
-    const FALLBACK = [
-      "ДніпроГЕС (Гребля)", "Арковий міст", "Новий вантовий міст",
-      "Мости Преображенського", "Балочний міст (Старий Дніпро)"
-    ].map(name => ({ name, status: "unknown", note: "Очікує оновлення", posts: [] }));
+    const ORDER = [
+      ["dniproges", "ДніпроГЕС (Гребля)"],
+      ["arched_bridge", "Арковий міст"],
+      ["cable_bridge", "Новий вантовий міст"],
+      ["preobrazhensky", "Мости Преображенського"],
+      ["beam_bridge", "Балочний міст (Старий Дніпро)"],
+    ];
 
-    const themeBtn = document.getElementById("themeBtn");
-    const themeIcon = document.getElementById("themeIcon");
-    const updateBtn = document.getElementById("updateBtn");
-    const timeInfo = document.getElementById("timeInfo");
-    const summaryBar = document.getElementById("summaryBar");
-    const listEl = document.getElementById("list");
-
-    if (localStorage.getItem("theme") === "light") {
-      document.body.classList.add("light");
-      themeIcon.textContent = "☀️";
-    }
-    themeBtn.onclick = () => {
-      document.body.classList.toggle("light");
-      const isLight = document.body.classList.contains("light");
-      themeIcon.textContent = isLight ? "☀️" : "🌙";
-      localStorage.setItem("theme", isLight ? "light" : "dark");
+    const STATUS_LABEL = {
+      open: "Відкрито",
+      partial: "Обмежено",
+      closed: "Перекрито",
+      unknown: "Невідомо",
     };
-
-    const esc = s => String(s ?? "").replace(/[&<>"']/g, c =>
-      ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-    const safeUrl = u => /^https?:\/\//i.test(u || "") ? u : "";
-
-    function badgeInfo(st) {
-      if (st === "open") return { text: "Відкрито", cls: "open" };
-      if (st === "closed") return { text: "Перекрито", cls: "closed" };
-      if (st === "partial") return { text: "Обмежено", cls: "partial" };
-      return { text: "Невідомо", cls: "unknown" };
-    }
-
-    const STALE_STATUS_H = 12;
-    const STALE_DATA_MIN = 30;
-
-    function ago(ts) {
-      const t = Date.parse(ts || "");
-      if (isNaN(t)) return { text: "", hours: 0, min: 0 };
-      const min = Math.max(0, Math.round((Date.now() - t) / 60000));
-      const h = min / 60;
-      let text;
-      if (min < 2) text = "щойно";
-      else if (min < 60) text = `${min} хв тому`;
-      else if (h < 48) text = `${Math.floor(h)} год тому`;
-      else text = `${Math.floor(h / 24)} дн тому`;
-      return { text, hours: h, min };
-    }
-
-    function postHtml(p) {
-      const url = safeUrl(p.url);
-      const src = url
-        ? `<a href="${esc(url)}" target="_blank" rel="noopener">${esc(p.source)}</a>`
-        : esc(p.source);
-      const cls = ["open", "closed", "partial"].includes(p.state) ? p.state : "unknown";
-      return `
-        <div class="post ${cls}">
-          <span class="dot ${cls}"></span>
-          <div>
-            <div class="ptext">${esc(p.text)}</div>
-            <div class="pmeta">${src} · ${esc(p.time)}</div>
-          </div>
-        </div>`;
-    }
-
-    function lastKnownHtml(item) {
-      const lk = item.last_known;
-      if (!lk || !lk.time) return "";
-      const a = ago(lk.ts);
-      const stale = a.hours > STALE_STATUS_H
-        ? ` <span class="warn">⚠️ може бути застарілим</span>` : "";
-      return `<div class="lk"><span class="ago">Останнє повідомлення: ${esc(lk.time)}${a.text ? " · " + a.text : ""}</span>${stale}</div>`;
-    }
-
-    function renderSummary(items) {
-      const counts = { open: 0, partial: 0, closed: 0, unknown: 0 };
-      items.forEach(i => { counts[counts[i.status] !== undefined ? i.status : "unknown"]++; });
-      summaryBar.innerHTML = `
-        <span class="pill">Відкрито: ${counts.open}</span>
-        <span class="pill">Обмежено: ${counts.partial}</span>
-        <span class="pill">Перекрито: ${counts.closed}</span>
-      `;
-    }
-
-    function render(items) {
-      renderSummary(items);
-      listEl.innerHTML = items.map(item => {
-        const info = badgeInfo(item.status);
-        const posts = (item.posts || []).slice(0, 2).map(postHtml).join("");
-        return `
-          <div class="card">
-            <div class="row">
-              <div class="name">${esc(item.name)}</div>
-              <span class="badge ${info.cls}">${info.text}</span>
-            </div>
-            ${lastKnownHtml(item)}
-            ${item.note ? `<div class="note">${esc(item.note)}</div>` : ""}
-            ${posts ? `<div class="posts">${posts}</div>` : ""}
-          </div>`;
-      }).join("");
-    }
 
     let lastData = null;
 
-    function showTime() {
-      if (!lastData) return;
-      const d = lastData;
-      const src = d.sources_total ? ` · джерел: ${d.sources_ok}/${d.sources_total}` : "";
-      const a = ago(d.updated_ts);
-      timeInfo.classList.toggle("stale", !!a.min && a.min > STALE_DATA_MIN);
-      let t = d.updated_at ? `Оновлено: ${d.updated_at}${a.text ? " (" + a.text + ")" : ""}${src}` : "Дані завантажено";
-      if (a.min > STALE_DATA_MIN) t += " ⚠️ дані давно не оновлювались";
-      timeInfo.textContent = t;
+    function applyTheme() {
+      const saved = localStorage.getItem("bridges_theme");
+      document.body.classList.toggle("light", saved === "light");
     }
 
-    async function loadJson() {
-      updateBtn.disabled = true;
-      updateBtn.textContent = "⏳ Оновлення...";
+    document.getElementById("themeToggle").addEventListener("click", () => {
+      const isLight = !document.body.classList.contains("light");
+      document.body.classList.toggle("light", isLight);
+      localStorage.setItem("bridges_theme", isLight ? "light" : "dark");
+    });
+
+    function esc(s) {
+      return String(s ?? "").replace(/[&<>"']/g, (m) => ({
+        "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+      }[m]));
+    }
+
+    function render(data) {
+      const bridges = (data && data.bridges) || {};
+      let openCnt = 0, partialCnt = 0, closedCnt = 0;
+
+      const html = ORDER.map(([key, fallbackName]) => {
+        const b = bridges[key] || {};
+        const rawStatus = b.status || (b.last_known && b.last_known.state) || "unknown";
+        const status = STATUS_LABEL[rawStatus] ? rawStatus : "unknown";
+        if (status === "open") openCnt++;
+        else if (status === "partial") partialCnt++;
+        else if (status === "closed") closedCnt++;
+
+        const posts = Array.isArray(b.posts) && b.posts.length
+          ? b.posts
+          : (b.last_known && b.last_known.text ? [b.last_known] : []);
+
+        const postsHtml = posts.slice(0, 2).map((p) => `
+          <div class="post">
+            <div>${esc(p.text || "")}</div>
+            <div class="post-meta">
+              <span>${esc(p.source || "")} ${p.time ? "• " + esc(p.time) : ""}</span>
+              ${p.url ? `<a href="${esc(p.url)}" target="_blank" rel="noopener">Джерело</a>` : ""}
+            </div>
+          </div>
+        `).join("");
+
+        return `
+          <div class="card">
+            <div class="card-top">
+              <div class="bridge-name">${esc(b.name || fallbackName)}</div>
+              <span class="badge ${status}">${STATUS_LABEL[status]}</span>
+            </div>
+            <div class="note">${esc(b.note || "Очікує оновлення")}</div>
+            ${postsHtml ? `<div class="posts">${postsHtml}</div>` : ""}
+          </div>
+        `;
+      }).join("");
+
+      document.getElementById("cntOpen").textContent = openCnt;
+      document.getElementById("cntPartial").textContent = partialCnt;
+      document.getElementById("cntClosed").textContent = closedCnt;
+      document.getElementById("bridgesList").innerHTML = html;
+
+      const warnBox = document.getElementById("warningBox");
+      if (data && data.warning) {
+        warnBox.textContent = data.warning;
+        warnBox.style.display = "block";
+      } else {
+        warnBox.textContent = "";
+        warnBox.style.display = "none";
+      }
+
+      const footer = document.getElementById("footerInfo");
+      if (!data || !data.bridges) {
+        footer.textContent = "Файл status.json ще не сформовано через Actions";
+        return;
+      }
+
+      const ok = data.sources_ok ?? 0;
+      const total = data.sources_total ?? 0;
+      const checkedLine = data.checked_at ? ` • Перевірено: ${esc(data.checked_at)}` : "";
+      footer.textContent = `Оновлено: ${esc(data.updated_at || "—")} • Джерел: ${ok}/${total}${checkedLine}`;
+    }
+
+    async function loadStatus() {
+      const btn = document.getElementById("refreshBtn");
+      btn.disabled = true;
       try {
-        const r = await fetch(`./status.json?t=${Date.now()}`, { cache: "no-store" });
-        if (!r.ok) throw new Error("no json");
-        lastData = await r.json();
-        const items = Object.values(lastData.bridges || {});
-        render(items.length ? items : FALLBACK);
-        showTime();
-      } catch {
-        if (!lastData) render(FALLBACK);
-        timeInfo.textContent = lastData ? "Немає звʼязку — показано збережені дані" : "Файл status.json ще не сформовано через Actions";
+        const res = await fetch(`./status.json?t=${Date.now()}`, { cache: "no-store" });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const data = await res.json();
+        lastData = data;
+        render(data);
+      } catch (err) {
+        if (lastData) {
+          render({
+            ...lastData,
+            warning: lastData.warning || `Не вдалося оновити (${err.message}) — показано кеш`,
+          });
+        } else {
+          render(null);
+        }
       } finally {
-        updateBtn.textContent = "🔄 Оновити статус";
-        updateBtn.disabled = false;
+        btn.disabled = false;
       }
     }
 
-    updateBtn.onclick = loadJson;
-    loadJson();
-    setInterval(loadJson, 5 * 60 * 1000);
-    setInterval(showTime, 60 * 1000);
-    document.addEventListener("visibilitychange", () => { if (!document.hidden) loadJson(); });
+    document.getElementById("refreshBtn").addEventListener("click", loadStatus);
+
     if ("serviceWorker" in navigator) {
-      window.addEventListener("load", () => navigator.serviceWorker.register("./sw.js").catch(() => null));
+      navigator.serviceWorker.register("./sw.js").catch(() => {});
     }
+
+    applyTheme();
+    loadStatus();
   </script>
 </body>
 </html>
