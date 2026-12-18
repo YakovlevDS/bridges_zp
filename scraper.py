@@ -1,6 +1,8 @@
 import json
 import os
 import re
+import sys
+import time
 import xml.etree.ElementTree as ET
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
@@ -44,30 +46,40 @@ HEADERS = {
                   "(KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36"
 }
 
-BRIDGES_CONFIG = {
-    "dniproges": {"name": "ДніпроГЕС (Гребля)",
-                  "keywords": [r"дніпрогес", r"днепрогэс", r"гребл", r"плотин"]},
-    "arched_bridge": {"name": "Арковий міст",
-                      "keywords": [r"арков", r"арочн"]},
-    "cable_bridge": {"name": "Новий вантовий міст",
-                     "keywords": [r"вантов", r"новий міст", r"новый мост",
-                                  r"нові мости", r"новые мосты"]},
-    "preobrazhensky": {"name": "Мости Преображенського",
-                       "keywords": [r"преображенськ", r"преображенск"]},
-    "beam_bridge": {"name": "Балочний міст (Старий Дніпро)",
-                    "keywords": [r"балочн", r"балков", r"старий дніпро",
-                                 r"старый днепр", r"бабурк"]},
-}
+# (ключ, назва, ключові слова)
+OBJECTS = [
+    ("dniproges", "ДніпроГЕС (Гребля)",
+     [r"дніпрогес", r"днепрогэс", r"гребл", r"плотин"]),
+    ("arched_bridge", "Арковий міст", [r"арков", r"арочн"]),
+    ("cable_bridge", "Новий вантовий міст",
+     [r"вантов", r"нов(?:ий|им|ого|ому|ім) міст", r"нов(?:ый|ым|ого|ому) мост",
+      r"нов(?:і|их|им|ими) мост", r"нов(?:ые|ых|ым|ыми) мост"]),
+    ("preobrazhensky", "Мости Преображенського",
+     [r"преображенськ", r"преображенск"]),
+    ("beam_bridge", "Балочний міст (Старий Дніпро)",
+     [r"балочн", r"балков", r"старий дніпро", r"старого дніпра",
+      r"старый днепр", r"бабурк"]),
+]
+NAMES = {k: n for k, n, _ in OBJECTS}
+BRIDGE_KEYS = [k for k, _, _ in OBJECTS if k != "dniproges"]
+OBJ_RX = {k: [re.compile(p) for p in kws] for k, _, kws in OBJECTS}
 
-CLOSED_PATTERNS = [
-    r"перекрит", r"перекрыт", r"закрит", r"закрыт",
-    r"рух обмежено", r"движение ограничено", r"обмеження руху",
-    r"стоїть", r"стоит", r"пробк", r"затор", r"ускладнен",
-]
-OPEN_PATTERNS = [
-    r"відкрит", r"открыт", r"рух відновлено", r"движение возобновлено",
-    r"вільн", r"свободн", r"проїзд є", r"проезд есть", r"рух відкрито",
-]
+ALL_BRIDGES = re.compile(r"(?:усі|всі|усіма|всіма|усіх|всіх)\s+мост|обидва\s+мост|обидвома\s+мост")
+APOS = "[’'ʼ`]?"
+# «об'їзд через Арковий міст» — це не статус Аркового мосту
+DETOUR = re.compile(rf"об{APOS}(?:їзд|їзн|їха|їжд)|объезд|объехат|альтернатив|рекоменду|скористайтес")
+# майбутнє / припущення / вантажівки — не поточний статус
+IGNORE = re.compile(r"\bбуде\b|\bбудуть\b|можуть|може бути|можлив|плану|повідомим|вантажн|ймовірн")
+SENT_SPLIT = re.compile(r"(?<=[.!?])\s+|\n+")
+CLAUSE_SPLIT = re.compile(r",\s*(?:а|але|проте|тоді як)\s+|;\s*|\s[—–-]\s|\sале\s")
+NEG = re.compile(r"\bне\s*$")
+
+CLOSED = re.compile(r"перекрит|перекрив|перекрил|перекрыт|закрит|закрил|закрыт|"
+                    r"рух зупинен|заблокован|рух неможливий")
+OPEN = re.compile(r"відкрит|відкрил|відновлен(?:о|и|а|і)\b|відновил|пустил|запустил|"
+                  r"вільно|вільний|проїзд є|рух є|без обмежень|открыт|возобновлен|свободн")
+PARTIAL = re.compile(r"(?<!без )обмежен|ускладнен|затор|пробк|стоїть|стоит|"
+                     r"одну смугу|в один бік|частков|ограничен")
 
 
 PROXY = os.getenv("PROXY_URL")      # https://bridges-proxy.1d3ddd.workers.dev/
@@ -96,7 +108,9 @@ def parse_tg(name):
             return None
         soup = BeautifulSoup(r.text, "html.parser")
         for msg in soup.find_all("div", class_="tgme_widget_message_wrap")[-20:]:
-            text_div = msg.find("div", class_="tgme_widget_message_text")
+            text_div = (msg.select_one("div.tgme_widget_message_text.js-message_text")
+                        or next((d for d in msg.find_all("div", class_="tgme_widget_message_text")
+                                 if "js-message_reply_text" not in d.get("class", [])), None))
             time_tag = msg.find("time", class_="time")
             if not text_div or not time_tag or not time_tag.get("datetime"):
                 continue
@@ -105,8 +119,10 @@ def parse_tg(name):
                 dt = dt.replace(tzinfo=timezone.utc)
             owner = msg.find("div", class_="tgme_widget_message")
             post_id = owner.get("data-post") if owner else None
+            raw = text_div.get_text(separator="\n")
             posts.append({
-                "text": clean(text_div.get_text(separator=" ")),
+                "text": clean(raw),
+                "raw": raw,
                 "time": dt,
                 "source": "@" + name,
                 "url": f"https://t.me/{post_id}" if post_id else url,
@@ -143,6 +159,7 @@ def parse_web(url):
                                        "html.parser").get_text(" "))
             posts.append({
                 "text": f"{title}. {desc}" if desc else title,
+                "raw": f"{title}. {desc}" if desc else title,
                 "time": dt,
                 "source": host,
                 "url": clean(item.findtext("link")) or url,
@@ -173,64 +190,147 @@ def fetch_all():
     return unique, ok, len(jobs)
 
 
+def _state(clause):
+    """Стан у фрагменті: виграє остання згадка (перекрито ... відновлено)."""
+    best = None
+    for state, rx in (("closed", CLOSED), ("open", OPEN), ("partial", PARTIAL)):
+        for m in rx.finditer(clause):
+            if NEG.search(clause[max(0, m.start() - 8):m.start()]):
+                continue
+            if best is None or m.start() > best[0]:
+                best = (m.start(), state)
+    return best[1] if best else None
+
+
+def _objects(clause):
+    keys = [k for k, rxs in OBJ_RX.items() if any(r.search(clause) for r in rxs)]
+    if ALL_BRIDGES.search(clause):
+        keys += [k for k in BRIDGE_KEYS if k not in keys]
+    return keys
+
+
 def classify(text):
-    closed = any(re.search(p, text) for p in CLOSED_PATTERNS)
-    opened = any(re.search(p, text) for p in OPEN_PATTERNS)
-    if closed and not opened:
-        return "closed"
-    if opened and not closed:
-        return "open"
-    return None
+    """Повертає {ключ: {"state", "sentence"}} — останній стан кожного обʼєкта в повідомленні."""
+    result = {}
+    for sent in SENT_SPLIT.split(text or ""):
+        low = sent.lower().strip()
+        if not low or IGNORE.search(low):
+            continue
+        m = DETOUR.search(low)
+        if m:                       # відкидаємо все після «об'їзд…»
+            low = low[:m.start()]
+        for clause in CLAUSE_SPLIT.split(low):
+            state = _state(clause)
+            if not state:
+                continue
+            for k in _objects(clause):
+                result[k] = {"state": state, "sentence": clean(sent)}
+    return result
 
 
-def determine_bridge(posts, key, old_bridges):
-    cfg = BRIDGES_CONFIG[key]
+def _short(t):
+    return t[:SNIPPET_LEN] + ("…" if len(t) > SNIPPET_LEN else "")
+
+
+def _fmt(dt):
+    return dt.astimezone(KYIV).strftime("%d.%m.%Y %H:%M")
+
+
+def _ts_of(item):
+    return (item or {}).get("ts") or ""
+
+
+def determine_bridge(posts, key, prev, cache):
     signals = []
     for p in posts:  # вже відсортовані: найновіші першими
-        sentences = re.split(r"(?<=[.!?])\s+", p["text"].lower())
-        # аналізуємо лише речення, де згадано саме цей міст
-        relevant = " ".join(s for s in sentences
-                            if any(re.search(k, s) for k in cfg["keywords"]))
-        if not relevant:
-            continue
-        state = classify(relevant)
-        if not state:
+        res = cache.setdefault(id(p), classify(p.get("raw") or p["text"]))
+        hit = res.get(key)
+        if not hit:
             continue
         signals.append({
-            "state": state,
-            "text": p["text"][:SNIPPET_LEN] + ("…" if len(p["text"]) > SNIPPET_LEN else ""),
-            "time": p["time"].astimezone(KYIV).strftime("%d.%m %H:%M"),
+            "state": hit["state"],
+            "text": _short(hit["sentence"]),
+            "time": _fmt(p["time"]),
+            "ts": p["time"].astimezone(timezone.utc).isoformat(),
             "source": p["source"],
             "url": p["url"],
         })
         if len(signals) == SHOW_POSTS:
             break
 
-    prev = old_bridges.get(key, {})
-    if signals:
-        status = signals[0]["state"]  # останнє повідомлення визначає статус
-        note = f"За останнім повідомленням ({signals[0]['time']})"
-        shown = signals
+    # ── останній відомий статус зберігається між запусками ──
+    last = prev.get("last_known")
+    if not last and prev.get("posts"):          # міграція зі старого формату
+        old = prev["posts"][0]
+        if old.get("state") in ("open", "closed", "partial"):
+            last = {"state": old["state"], "text": old.get("text", ""),
+                    "time": old.get("time", ""), "ts": old.get("ts"),
+                    "source": old.get("source", ""), "url": old.get("url", "")}
+    if signals and (not last or not last.get("ts") or signals[0]["ts"] >= last["ts"]):
+        last = signals[0]
+        note = f"За останнім повідомленням ({last['time']})"
+    elif last:
+        note = "Нових повідомлень немає — показано останній відомий статус"
     else:
-        status = prev.get("status", "unknown")
-        note = "Свіжих повідомлень немає — збережено попередній статус"
-        shown = prev.get("posts", [])
-    return {"name": cfg["name"], "status": status, "note": note, "posts": shown}
+        note = "Повідомлень про цей обʼєкт ще не знайдено"
+
+    # два найновіші повідомлення: нові + раніше збережені, без дублів
+    pool, seen = [], set()
+    for p in signals + prev.get("posts", []):
+        k = (p.get("url"), (p.get("text") or "")[:50])
+        if k not in seen:
+            seen.add(k)
+            pool.append(p)
+    pool.sort(key=_ts_of, reverse=True)
+
+    return {"name": NAMES[key], "status": last["state"] if last else "unknown",
+            "note": note, "last_known": last, "posts": pool[:SHOW_POSTS]}
+
+
+def _status_url():
+    repo = os.getenv("GITHUB_REPOSITORY", "YakovlevDS/bridges_zp")
+    owner, name = repo.split("/", 1)
+    return os.getenv("PREV_STATUS_URL",
+                     f"https://{owner.lower()}.github.io/{name}/status.json")
+
+
+def load_prev():
+    """Попередній status.json береться з уже опублікованого сайту —
+    так 'останній відомий статус' не губиться між запусками."""
+    for i in range(3):
+        try:
+            r = requests.get(_status_url(), params={"t": int(time.time())},
+                             headers=HEADERS, timeout=20)
+            if r.status_code == 404:
+                break
+            r.raise_for_status()
+            return r.json().get("bridges", {})
+        except Exception as e:
+            print(f"[PREV] спроба {i + 1}: {e}")
+            time.sleep(3 * (i + 1))
+    else:
+        # не вдалося дістати попередній стан — краще не публікувати «порожній»
+        if not os.path.exists("status.json"):
+            sys.exit("Не вдалося завантажити попередній status.json — деплой пропущено")
+    try:
+        with open("status.json", "r", encoding="utf-8") as f:
+            return json.load(f).get("bridges", {})
+    except (FileNotFoundError, json.JSONDecodeError):
+        return {}
 
 
 def main():
-    try:
-        with open("status.json", "r", encoding="utf-8") as f:
-            old_bridges = json.load(f).get("bridges", {})
-    except (FileNotFoundError, json.JSONDecodeError):
-        old_bridges = {}
-
+    prev = load_prev()
     posts, ok, total = fetch_all()
+    cache = {}
+    now = datetime.now(KYIV)
     result = {
-        "updated_at": datetime.now(KYIV).strftime("%d.%m.%Y %H:%M"),
+        "updated_at": now.strftime("%d.%m.%Y %H:%M"),
+        "updated_ts": now.astimezone(timezone.utc).isoformat(),
         "sources_ok": ok,
         "sources_total": total,
-        "bridges": {k: determine_bridge(posts, k, old_bridges) for k in BRIDGES_CONFIG},
+        "bridges": {k: determine_bridge(posts, k, prev.get(k, {}), cache)
+                    for k, _, _ in OBJECTS},
     }
     with open("status.json", "w", encoding="utf-8") as f:
         json.dump(result, f, ensure_ascii=False, indent=2)

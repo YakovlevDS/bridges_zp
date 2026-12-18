@@ -60,7 +60,12 @@
     .badge { padding: 5px 11px; border-radius: 10px; font-size: 0.78rem; font-weight: 700; white-space: nowrap; }
     .open { background: rgba(16,185,129,0.2); color: #34d399; border: 1px solid #10b981; }
     .closed { background: rgba(239,68,68,0.2); color: #f87171; border: 1px solid #ef4444; }
+    .partial { background: rgba(249,115,22,0.2); color: #fb923c; border: 1px solid #f97316; }
     .unknown { background: rgba(245,158,11,0.2); color: #fbbf24; border: 1px solid #f59e0b; }
+    .lk { margin-top: 8px; font-size: 0.86rem; line-height: 1.35; }
+    .lk b { font-weight: 700; }
+    .lk .ago { color: var(--muted); }
+    .warn { color: #fbbf24; }
     .note { margin-top: 6px; font-size: 0.82rem; color: var(--muted); }
 
     .posts { margin-top: 10px; display: flex; flex-direction: column; gap: 8px; }
@@ -71,6 +76,7 @@
     .dot { flex: none; width: 9px; height: 9px; border-radius: 50%; margin-top: 5px; background: #f59e0b; }
     .dot.open { background: #10b981; }
     .dot.closed { background: #ef4444; }
+    .dot.partial { background: #f97316; }
     .ptext { font-size: 0.85rem; line-height: 1.35; overflow-wrap: anywhere; }
     .pmeta { margin-top: 3px; font-size: 0.74rem; color: var(--muted); }
     .pmeta a { color: inherit; }
@@ -89,6 +95,7 @@
     .btn-donate:active { box-shadow: 0 1px 0 #047857; }
     .btn-mail { background: linear-gradient(135deg, #8b5cf6, #6d28d9); box-shadow: 0 5px 0 #5b21b6; }
     .btn-mail:active { box-shadow: 0 1px 0 #5b21b6; }
+    .time.stale { color: #fbbf24; }
     .time { text-align: center; font-size: 0.8rem; color: var(--muted); margin-top: 4px; }
   </style>
 </head>
@@ -142,7 +149,24 @@
     function badgeInfo(st) {
       if (st === "open") return { text: "Відкрито", cls: "open" };
       if (st === "closed") return { text: "Перекрито", cls: "closed" };
+      if (st === "partial") return { text: "Обмежено", cls: "partial" };
       return { text: "Уточнюється", cls: "unknown" };
+    }
+
+    const STALE_STATUS_H = 12;   // статус старіший за 12 год — попереджаємо
+    const STALE_DATA_MIN = 30;   // дані сайту не оновлювались 30+ хв — попереджаємо
+
+    function ago(ts) {
+      const t = Date.parse(ts || "");
+      if (isNaN(t)) return { text: "", hours: 0 };
+      const min = Math.max(0, Math.round((Date.now() - t) / 60000));
+      const h = min / 60;
+      let text;
+      if (min < 2) text = "щойно";
+      else if (min < 60) text = `${min} хв тому`;
+      else if (h < 48) text = `${Math.floor(h)} год тому`;
+      else text = `${Math.floor(h / 24)} дн тому`;
+      return { text, hours: h, min };
     }
 
     function postHtml(p) {
@@ -150,7 +174,7 @@
       const src = url
         ? `<a href="${esc(url)}" target="_blank" rel="noopener">${esc(p.source)}</a>`
         : esc(p.source);
-      const cls = ["open", "closed"].includes(p.state) ? p.state : "unknown";
+      const cls = ["open", "closed", "partial"].includes(p.state) ? p.state : "unknown";
       return `
         <div class="post">
           <span class="dot ${cls}"></span>
@@ -159,6 +183,16 @@
             <div class="pmeta">${src} · ${esc(p.time)}</div>
           </div>
         </div>`;
+    }
+
+    function lastKnownHtml(item, info) {
+      const lk = item.last_known;
+      if (!lk) return "";
+      const a = ago(lk.ts);
+      const stale = a.hours > STALE_STATUS_H
+        ? ` <span class="warn">⚠️ може бути застарілим</span>` : "";
+      return `<div class="lk">Останній відомий статус: <b>${info.text}</b><br>
+        <span class="ago">${esc(lk.time)}${a.text ? " · " + a.text : ""}</span>${stale}</div>`;
     }
 
     function render(items) {
@@ -171,10 +205,24 @@
               <div class="name">${esc(item.name)}</div>
               <span class="badge ${info.cls}">${info.text}</span>
             </div>
+            ${lastKnownHtml(item, info)}
             <div class="note">${esc(item.note)}</div>
             ${posts ? `<div class="posts">${posts}</div>` : ""}
           </div>`;
       }).join("");
+    }
+
+    let lastData = null;
+
+    function showTime() {
+      if (!lastData) return;
+      const d = lastData;
+      const src = d.sources_total ? ` · джерел: ${d.sources_ok}/${d.sources_total}` : "";
+      const a = ago(d.updated_ts);
+      timeInfo.classList.toggle("stale", !!a.min && a.min > STALE_DATA_MIN);
+      let t = d.updated_at ? `Оновлено: ${d.updated_at}${a.text ? " (" + a.text + ")" : ""}${src}` : "Дані завантажено";
+      if (a.min > STALE_DATA_MIN) t += " ⚠️ дані давно не оновлювались";
+      timeInfo.textContent = t;
     }
 
     async function loadJson() {
@@ -183,14 +231,13 @@
       try {
         const r = await fetch(`./status.json?t=${Date.now()}`, { cache: "no-store" });
         if (!r.ok) throw new Error("no json");
-        const data = await r.json();
-        const items = Object.values(data.bridges || {});
+        lastData = await r.json();
+        const items = Object.values(lastData.bridges || {});
         render(items.length ? items : FALLBACK);
-        const src = data.sources_total ? ` · джерел: ${data.sources_ok}/${data.sources_total}` : "";
-        timeInfo.textContent = data.updated_at ? `Оновлено: ${data.updated_at}${src}` : "Дані завантажено";
+        showTime();
       } catch {
-        render(FALLBACK);
-        timeInfo.textContent = "Файл status.json ще не сформовано через Actions";
+        if (!lastData) render(FALLBACK);
+        timeInfo.textContent = lastData ? "Немає звʼязку — показано збережені дані" : "Файл status.json ще не сформовано через Actions";
       } finally {
         updateBtn.textContent = "🔄 Оновити статус";
         updateBtn.disabled = false;
@@ -199,6 +246,10 @@
 
     updateBtn.onclick = loadJson;
     loadJson();
+    // PWA живе у памʼяті — тому оновлюємось самі: кожні 5 хв і при поверненні в застосунок
+    setInterval(loadJson, 5 * 60 * 1000);
+    setInterval(() => { render(Object.values((lastData && lastData.bridges) || {})); showTime(); }, 60 * 1000);
+    document.addEventListener("visibilitychange", () => { if (!document.hidden) loadJson(); });
   </script>
 </body>
 </html>
