@@ -43,16 +43,14 @@ jobs:
 
       - name: Run scraper
         env:
-          PROXY_URL: ${{ secrets.PROXY_URL }}
-          PROXY_KEY: ${{ secrets.PROXY_KEY }}
           PREV_STATUS_URL: https://yakovlevds.github.io/bridges_zp/status.json
         run: python scraper.py
 
       - name: Prepare site bundle
         run: |
           mkdir -p site
-          cp index.html status.json sw.js manifest.webmanifest site/
-          cp bg.webp icon-*.png site/ 2>/dev/null || true
+          cp index.html status.json sw.js site/
+          cp manifest.webmanifest bg.webp icon-*.png site/ 2>/dev/null || true
           test -s site/status.json
 
       - uses: actions/upload-pages-artifact@v3
