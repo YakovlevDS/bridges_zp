@@ -14,24 +14,18 @@ from zoneinfo import ZoneInfo
 import requests
 from bs4 import BeautifulSoup
 
-# ── 35 Telegram-каналів (веб-прев'ю t.me/s/<канал>) ─────────────────────────
 TG_CHANNELS = [
-    # Базові 20 каналів
     "zaborzp", "zp_news", "patrolpolice_zp", "anatomiya_zp", "its_zp",
     "truexazp", "zp_now", "zaporizhzhia_info", "ivan_fedorov_zp", "zoda_gov_ua",
     "zp_city_council", "suspilnezaporizhzhia", "inform_zp", "ria_m_zp",
     "subbota_zp", "actual_zp", "zp_live", "zp_dtp", "zaporizhzhia_alerts",
-    "zp_traffic",
-    # Додані 15 каналів (влада, служби, міські пабліки та медіа Запоріжжя)
-    "regina_harchenko", "dsns_zp", "zaporizhzhiatransport", "zp_oblenergo",
-    "vodokanal_zp", "forpost_zp", "mig_gazeta", "spravzhne_media",
-    "accent_zp", "zp_vgorode", "etozp", "zaporizhzhia_times",
-    "safe_zp", "radar_zp", "monitor_zp",
+    "zp_traffic", "regina_harchenko", "dsns_zp", "zaporizhzhiatransport",
+    "zp_oblenergo", "vodokanal_zp", "forpost_zp", "mig_gazeta",
+    "spravzhne_media", "accent_zp", "zp_vgorode", "etozp",
+    "zaporizhzhia_times", "safe_zp", "radar_zp", "monitor_zp",
 ]
 
-# ── 15 сайтів / RSS ─────────────────────────────────────────────────────────
 WEB_FEEDS = [
-    # Базові 10 RSS
     "https://zabor.zp.ua",
     "https://061.ua",
     "https://inform.zp.ua",
@@ -42,7 +36,6 @@ WEB_FEEDS = [
     "https://suspilne.media",
     "https://depo.ua",
     "https://tsn.ua",
-    # Додані 5 новинних порталів
     "https://mig.com.ua",
     "https://akzent.zp.ua",
     "https://spravzhne.media",
@@ -50,7 +43,7 @@ WEB_FEEDS = [
     "https://ukrinform.ua",
 ]
 
-SHOW_POSTS = 2      # скільки повідомлень показуємо на міст
+SHOW_POSTS = 2
 SNIPPET_LEN = 220
 KYIV = ZoneInfo("Europe/Kyiv")
 HEADERS = {
@@ -59,7 +52,6 @@ HEADERS = {
     "Accept-Language": "uk-UA,uk;q=0.9,en;q=0.8",
 }
 
-# (ключ, назва, ключові слова)
 OBJECTS = [
     ("dniproges", "ДніпроГЕС (Гребля)",
      [r"дніпрогес", r"днепрогэс", r"гребл", r"плотин"]),
@@ -79,9 +71,7 @@ OBJ_RX = {k: [re.compile(p) for p in kws] for k, _, kws in OBJECTS}
 
 ALL_BRIDGES = re.compile(r"(?:усі|всі|усіма|всіма|усіх|всіх)\s+мост|обидва\s+мост|обидвома\s+мост")
 APOS = "[’'ʼ`]?"
-# «об'їзд через Арковий міст» — це не статус Аркового мосту
 DETOUR = re.compile(rf"об{APOS}(?:їзд|їзн|їха|їжд)|объезд|объехат|альтернатив|рекоменду|скористайтес")
-# майбутнє / припущення / вантажівки — не поточний статус
 IGNORE = re.compile(r"\bбуде\b|\bбудуть\b|можуть|може бути|можлив|плану|повідомим|вантажн|ймовірн")
 SENT_SPLIT = re.compile(r"(?<=[.!?])\s+|\n+")
 CLAUSE_SPLIT = re.compile(r",\s*(?:а|але|проте|тоді як)\s+|;\s*|\s[—–-]\s|\sале\s")
@@ -95,10 +85,8 @@ OPEN = re.compile(r"відкрит|відкрил|відновлен(?:о|и|а|
 PARTIAL = re.compile(r"(?<!без )обмежен|ускладнен|затор|пробк|стоїть|стоит|"
                      r"одну смугу|в один бік|частков|ограничен")
 
-
-PROXY = os.getenv("PROXY_URL")      # https://workers.dev
-PROXY_KEY = os.getenv("PROXY_KEY")  # той самий KEY, що у змінних воркера
-
+PROXY = os.getenv("PROXY_URL")
+PROXY_KEY = os.getenv("PROXY_KEY")
 _thread_local = threading.local()
 
 
@@ -111,16 +99,11 @@ def _get_session():
 
 
 def http_get(url):
-    """Через Cloudflare-воркер, якщо задано PROXY_URL, інакше напряму."""
     session = _get_session()
     last_resp = None
     for attempt in range(2):
         if PROXY:
-            r = session.get(
-                PROXY,
-                params={"key": PROXY_KEY, "url": url},
-                timeout=20,
-            )
+            r = session.get(PROXY, params={"key": PROXY_KEY, "url": url}, timeout=20)
         else:
             r = session.get(url, timeout=12)
         last_resp = r
@@ -132,9 +115,7 @@ def http_get(url):
 
 def clean(t):
     return re.sub(r"\s+", " ", t or "").strip()
-
-
-TG_PAGES = 3  # 3 сторінки по ~20 постів: заглядаємо в історію каналу на кілька днів
+TG_PAGES = 3
 
 
 def _tg_page(name, before=None):
@@ -144,7 +125,8 @@ def _tg_page(name, before=None):
         print(f"[TG {r.status_code}] {name}")
         return None, None
     soup = BeautifulSoup(r.text, "html.parser")
-    posts, ids = [], []
+    posts = list()
+    ids = list()
     for msg in soup.find_all("div", class_="tgme_widget_message_wrap"):
         owner = msg.find("div", class_="tgme_widget_message")
         post_id = owner.get("data-post") if owner else None
@@ -152,7 +134,7 @@ def _tg_page(name, before=None):
             ids.append(int(post_id.split("/")[-1]))
         text_div = (msg.select_one("div.tgme_widget_message_text.js-message_text")
                     or next((d for d in msg.find_all("div", class_="tgme_widget_message_text")
-                             if "js-message_reply_text" not in d.get("class", [])), None))
+                             if "js-message_reply_text" not in d.get("class", list())), None))
         time_tag = msg.find("time", class_="time")
         if not text_div or not time_tag or not time_tag.get("datetime"):
             continue
@@ -161,14 +143,18 @@ def _tg_page(name, before=None):
             dt = dt.replace(tzinfo=timezone.utc)
         raw = text_div.get_text(separator="\n")
         posts.append({
-            "text": clean(raw), "raw": raw, "time": dt, "source": "@" + name,
+            "text": clean(raw),
+            "raw": raw,
+            "time": dt,
+            "source": "@" + name,
             "url": f"https://t.me{post_id}" if post_id else url,
         })
     return posts, (min(ids) if ids else None)
 
 
 def parse_tg(name):
-    posts, before = [], None
+    posts = list()
+    before = None
     try:
         for page_idx in range(TG_PAGES):
             if page_idx > 0:
@@ -202,7 +188,7 @@ def _parse_date(date_str):
 
 
 def parse_web(url):
-    posts = []
+    posts = list()
     host = urlparse(url).netloc
     try:
         r = http_get(url)
@@ -213,7 +199,6 @@ def parse_web(url):
         if "<html" in text[:300].lower() and "<rss" not in text.lower() and "<feed" not in text.lower():
             print(f"[WEB HTML] {host}")
             return None
-        # воркер віддає текст у UTF-8, тому прибираємо XML-декларацію з іншим encoding
         xml_text = re.sub(r"^\s*<\?xml[^>]*\?>", "", text)
         root = ET.fromstring(xml_text.encode("utf-8"))
 
@@ -247,3 +232,223 @@ def parse_web(url):
                 summary = (entry.findtext("atom:summary", default="", namespaces=ns)
                            or entry.findtext("summary") or "")
                 desc = clean(BeautifulSoup(summary, "html.parser").get_text(" "))
+                link_el = entry.find("atom:link", ns) if entry.find("atom:link", ns) is not None else entry.find("link")
+                link = link_el.get("href") if link_el is not None else url
+                posts.append({
+                    "text": f"{title}. {desc}" if desc else title,
+                    "raw": f"{title}. {desc}" if desc else title,
+                    "time": dt,
+                    "source": host,
+                    "url": clean(link) or url,
+                })
+    except Exception as e:
+        print(f"[WEB ERR] {host}: {e}")
+        return None
+    return posts
+def fetch_all():
+    tg_unique = list(dict.fromkeys(TG_CHANNELS))
+    web_unique = list(dict.fromkeys(WEB_FEEDS))
+    jobs = [(parse_tg, n) for n in tg_unique] + [(parse_web, u) for u in web_unique]
+    all_posts = list()
+    ok = 0
+    with ThreadPoolExecutor(max_workers=10) as ex:
+        for res in [f.result() for f in [ex.submit(fn, a) for fn, a in jobs]]:
+            if res is not None:
+                ok += 1
+                all_posts.extend(res)
+    all_posts.sort(key=lambda p: p["time"], reverse=True)
+    seen = set()
+    unique = list()
+    for p in all_posts:
+        key = re.sub(r"\W+", "", p["text"].lower())[:80]
+        if key not in seen:
+            seen.add(key)
+            unique.append(p)
+    print(f"Sources OK: {ok}/{len(jobs)}, posts: {len(unique)}")
+    return unique, ok, len(jobs)
+
+
+def _state(clause):
+    best = None
+    for state, rx in (("closed", CLOSED), ("open", OPEN), ("partial", PARTIAL)):
+        for m in rx.finditer(clause):
+            prefix = clause[max(0, m.start() - 28):m.start()]
+            if NEG_WINDOW.search(prefix):
+                continue
+            if best is None or m.start() > best[0]:
+                best = (m.start(), state)
+    return best[1] if best else None
+
+
+def _objects(clause):
+    keys = [k for k, rxs in OBJ_RX.items() if any(r.search(clause) for r in rxs)]
+    if ALL_BRIDGES.search(clause):
+        keys += [k for k in BRIDGE_KEYS if k not in keys]
+    return keys
+
+
+def classify(text):
+    result = dict()
+    for sent in SENT_SPLIT.split(text or ""):
+        low = sent.lower().strip()
+        if not low or IGNORE.search(low):
+            continue
+        m = DETOUR.search(low)
+        if m:
+            low = low[:m.start()]
+        for clause in CLAUSE_SPLIT.split(low):
+            state = _state(clause)
+            if not state:
+                continue
+            for k in _objects(clause):
+                result[k] = {"state": state, "sentence": clean(sent)}
+    return result
+
+
+def _short(t):
+    return t[:SNIPPET_LEN] + ("…" if len(t) > SNIPPET_LEN else "")
+
+
+def _fmt(dt):
+    return dt.astimezone(KYIV).strftime("%d.%m.%Y %H:%M")
+
+
+def _ts_of(item):
+    return (item or {}).get("ts") or ""
+
+
+def determine_bridge(posts, key, prev, cache):
+    signals = list()
+    for p in posts:
+        res = cache.setdefault(id(p), classify(p.get("raw") or p["text"]))
+        hit = res.get(key)
+        if not hit:
+            continue
+        signals.append({
+            "state": hit["state"],
+            "text": _short(hit["sentence"]),
+            "time": _fmt(p["time"]),
+            "ts": p["time"].astimezone(timezone.utc).isoformat(),
+            "source": p["source"],
+            "url": p["url"],
+        })
+        if len(signals) == SHOW_POSTS:
+            break
+
+    last = prev.get("last_known")
+    if not last and prev.get("posts"):
+        old = prev["posts"][0]
+        if old.get("state") in ("open", "closed", "partial"):
+            last = {
+                "state": old["state"],
+                "text": old.get("text", ""),
+                "time": old.get("time", ""),
+                "ts": old.get("ts"),
+                "source": old.get("source", ""),
+                "url": old.get("url", ""),
+            }
+    if signals and (not last or not last.get("ts") or signals[0]["ts"] >= last["ts"]):
+        last = signals[0]
+        note = f"За останнім повідомленням ({last['time']})"
+    elif last:
+        note = "Нових повідомлень немає — показано останній відомий статус"
+    else:
+        note = "Повідомлень про перекриття не знайдено — вважаємо відкритим"
+
+    pool = list()
+    seen = set()
+    for p in signals + prev.get("posts", list()):
+        k = (p.get("url"), (p.get("text") or "")[:50])
+        if k not in seen:
+            seen.add(k)
+            pool.append(p)
+    pool.sort(key=_ts_of, reverse=True)
+
+    status = (
+        last["state"]
+        if last and last.get("state") in ("open", "closed", "partial")
+        else "open"
+    )
+    return {
+        "name": NAMES[key],
+        "status": status,
+        "note": note,
+        "last_known": last,
+        "posts": pool[:SHOW_POSTS],
+    }
+
+
+def _status_url():
+    repo = os.getenv("GITHUB_REPOSITORY", "YakovlevDS/bridges_zp")
+    owner, name = repo.split("/", 1)
+    return os.getenv("PREV_STATUS_URL",
+                     f"https://{owner.lower()}.github.io/{name}/status.json")
+
+
+def load_prev_payload():
+    for i in range(3):
+        try:
+            r = requests.get(
+                _status_url(),
+                params={"t": int(time.time())},
+                headers=HEADERS,
+                timeout=20,
+            )
+            if r.status_code == 404:
+                break
+            r.raise_for_status()
+            data = r.json()
+            if isinstance(data, dict) and isinstance(data.get("bridges"), dict):
+                return data
+        except Exception as e:
+            print(f"[PREV] спроба {i + 1}: {e}")
+            time.sleep(3 * (i + 1))
+    try:
+        with open("status.json", "r", encoding="utf-8") as f:
+            data = json.load(f)
+            if isinstance(data, dict) and isinstance(data.get("bridges"), dict):
+                return data
+    except (FileNotFoundError, json.JSONDecodeError):
+        pass
+    return dict()
+
+
+def main():
+    prev_payload = load_prev_payload()
+    prev = prev_payload.get("bridges", dict())
+    posts, ok, total = fetch_all()
+    now = datetime.now(KYIV)
+
+    if ok == 0 and prev:
+        result = {
+            "updated_at": prev_payload.get("updated_at") or now.strftime("%d.%m.%Y %H:%M"),
+            "updated_ts": prev_payload.get("updated_ts") or now.astimezone(timezone.utc).isoformat(),
+            "checked_at": now.strftime("%d.%m.%Y %H:%M"),
+            "checked_ts": now.astimezone(timezone.utc).isoformat(),
+            "sources_ok": 0,
+            "sources_total": total,
+            "warning": "Усі джерела повернули помилку — збережено попередні статуси",
+            "bridges": prev,
+        }
+        with open("status.json", "w", encoding="utf-8") as f:
+            json.dump(result, f, ensure_ascii=False, indent=2)
+        print("[WARN] ok == 0, попередні статуси збережено")
+        return
+
+    cache = dict()
+    result = {
+        "updated_at": now.strftime("%d.%m.%Y %H:%M"),
+        "updated_ts": now.astimezone(timezone.utc).isoformat(),
+        "sources_ok": ok,
+        "sources_total": total,
+        "bridges": {
+            k: determine_bridge(posts, k, prev.get(k, dict()), cache)
+            for k, _, _ in OBJECTS
+        },
+    }
+    with open("status.json", "w", encoding="utf-8") as f:
+        json.dump(result, f, ensure_ascii=False, indent=2)
+
+
+if __name__ == "__main__":
+    main()
