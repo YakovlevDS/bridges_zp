@@ -6,69 +6,57 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 import scraper as S
 
 
-def states(text, ts="2026-12-13T21:00:00Z"):
-    ev = S.classify({"text": text, "ts": ts, "url": "u", "src": "t"})
-    return {(e["obj"], e["state"]) for e in ev}
+def states(text):
+    return {k: v["state"] for k, v in S.classify(text).items()}
 
 
 class Classify(unittest.TestCase):
     def test_dam_closed_with_detour(self):
         self.assertEqual(
-            states(
-                "Рух транспорту греблею ДніпроГЕС перекрито в обох напрямках. "
-                "Об'їхати можна через Арковий міст, Вантовий міст і міст імені Преображенського."
-            ),
-            {("dam", "closed")},
-        )
+            states("Рух транспорту греблею ДніпроГЕС перекрито в обох напрямках. "
+                   "Об'їхати можна через Арковий міст, Вантовий міст і міст імені Преображенського."),
+            {"dniproges": "closed"})
 
     def test_detour_bridges_not_marked(self):
         self.assertEqual(
-            states(
-                "Через наслідки удару рух Вантовим мостом тимчасово перекрили, "
-                "а об'їзд організували через Арковий міст, греблю ДніпроГЕС та міст імені Преображенського."
-            ),
-            {("cable", "closed")},
-        )
+            states("Через наслідки удару рух Вантовим мостом тимчасово перекрили, "
+                   "а об'їзд організували через Арковий міст, греблю ДніпроГЕС та міст імені Преображенського."),
+            {"cable_bridge": "closed"})
+
+    def test_screenshot_article(self):
+        # Арковий міст згадано лише в заголовку про об'їзд — статус не міняємо
+        r = states("Об’їзд Аркового мосту, відключення світла й обстріли: як працює транспорт Запоріжжя 18 грудня. "
+                   "Сьогодні, 18 грудня, громадський транспорт у Запоріжжі курсуватиме зі змінами — "
+                   "через закритий проїзд греблею ДніпроГЕС.")
+        self.assertNotIn("arched_bridge", r)
+        self.assertEqual(r.get("dniproges"), "closed")
 
     def test_mixed_states_one_message(self):
         self.assertEqual(
-            states(
-                "Транспорт знову пустили мостом імені Преображенського, Балковим та Арковим мостами, "
-                "а гребля ДніпроГЕС і Вантовий міст залишилися закритими в обох напрямках."
-            ),
-            {
-                ("preobr", "open"),
-                ("balka", "open"),
-                ("arch", "open"),
-                ("dam", "closed"),
-                ("cable", "closed"),
-            },
-        )
+            states("Транспорт знову пустили мостом імені Преображенського, Балковим та Арковим мостами, "
+                   "а гребля ДніпроГЕС і Вантовий міст залишилися закритими в обох напрямках."),
+            {"preobrazhensky": "open", "beam_bridge": "open", "arched_bridge": "open",
+             "dniproges": "closed", "cable_bridge": "closed"})
 
     def test_all_bridges(self):
         self.assertEqual(
             states("Повністю перекрито рух усіма мостами та греблею ДніпроГЕС."),
-            {(o, "closed") for o, _, _ in S.OBJECTS},
-        )
+            {k: "closed" for k, _, _ in S.OBJECTS})
 
     def test_partial(self):
         self.assertEqual(
             states("Рух вантовим мостом і мостом Преображенського в напрямку Хортиці обмежено."),
-            {("cable", "partial"), ("preobr", "partial")},
-        )
+            {"cable_bridge": "partial", "preobrazhensky": "partial"})
 
     def test_restored(self):
-        self.assertEqual(
-            states("Рух мостом імені Преображенського відновлено."),
-            {("preobr", "open")},
-        )
+        self.assertEqual(states("Рух мостом імені Преображенського відновлено."),
+                         {"preobrazhensky": "open"})
+
+    def test_without_restrictions_is_open(self):
+        self.assertEqual(states("Греблею рух відкрито без обмежень."), {"dniproges": "open"})
 
     def test_order_inside_message(self):
-        ev = S.classify(
-            {"text": "Греблю перекрито.\nРух греблею відновлено.", "ts": "t", "url": "u", "src": "s"}
-        )
-        last = max((e for e in ev if e["obj"] == "dam"), key=lambda e: e["n"])
-        self.assertEqual(last["state"], "open")
+        self.assertEqual(states("Греблю перекрито.\nРух греблею відновлено.")["dniproges"], "open")
 
     def test_ignored(self):
         for t in [
@@ -77,23 +65,32 @@ class Classify(unittest.TestCase):
             "Можуть тимчасово перекривати рух мостами та греблею ДніпроГЕС.",
             "Заборонено проїзд транзитного вантажного автотранспорту греблею ДніпроГЕС.",
         ]:
-            self.assertEqual(states(t), set(), t)
+            self.assertEqual(states(t), {}, t)
 
 
-TG_REPLY = """<div class="tgme_widget_message_wrap"><div class="tgme_widget_message">
-<a class="tgme_widget_message_reply"><div class="tgme_widget_message_text js-message_reply_text">Старий пост: греблю відкрито</div></a>
-<div class="tgme_widget_message_text js-message_text">Греблю ДніпроГЕС перекрито<br/>в обох напрямках</div>
-<a class="tgme_widget_message_date" href="https://t.me/zoda_gov_ua/69832"><time datetime="2026-12-11T08:00:00+00:00"></time></a>
-</div></div>"""
+class LastKnown(unittest.TestCase):
+    def test_status_persists_without_new_posts(self):
+        prev = {"last_known": {"state": "closed", "text": "t", "time": "18.12.2026 07:06",
+                               "ts": "2026-12-18T05:06:00+00:00", "source": "s", "url": "u"},
+                "posts": []}
+        r = S.determine_bridge([], "dniproges", prev, {})
+        self.assertEqual(r["status"], "closed")
+        self.assertEqual(r["last_known"]["time"], "18.12.2026 07:06")
 
+    def test_newer_post_replaces(self):
+        from datetime import datetime, timezone
+        prev = {"last_known": {"state": "closed", "ts": "2026-12-18T05:06:00+00:00"}, "posts": []}
+        post = {"text": "Греблю відкрито.", "raw": "Греблю відкрито.", "source": "s", "url": "u",
+                "time": datetime(2026, 12, 18, 9, 0, tzinfo=timezone.utc)}
+        r = S.determine_bridge([post], "dniproges", prev, {})
+        self.assertEqual(r["status"], "open")
 
-class Telegram(unittest.TestCase):
-    def test_reply_text(self):
-        S.get = lambda url: TG_REPLY
-        got, before = S._tg_page("zoda_gov_ua")
-        self.assertEqual(before, 69832)
-        self.assertIn("перекрито", got[0]["text"])
-        self.assertNotIn("відкрито", got[0]["text"])
+    def test_older_post_does_not_override(self):
+        from datetime import datetime, timezone
+        prev = {"last_known": {"state": "closed", "ts": "2026-12-18T09:00:00+00:00"}, "posts": []}
+        post = {"text": "Греблю відкрито.", "raw": "Греблю відкрито.", "source": "s", "url": "u",
+                "time": datetime(2026, 12, 18, 5, 0, tzinfo=timezone.utc)}
+        self.assertEqual(S.determine_bridge([post], "dniproges", prev, {})["status"], "closed")
 
 
 if __name__ == "__main__":
