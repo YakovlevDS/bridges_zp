@@ -32,13 +32,28 @@ jobs:
       - name: Install Python dependencies
         run: pip install requests beautifulsoup4
 
+      - name: Validate syntax and tests
+        run: |
+          python -m py_compile scraper.py
+          if [ -f tests/test_classify.py ]; then
+            python -m unittest discover -s tests -p "test_*.py" -v
+          elif [ -f test_classify.py ]; then
+            python -m unittest test_classify.py -v
+          fi
+
       - name: Run scraper
+        env:
+          PROXY_URL: ${{ secrets.PROXY_URL }}
+          PROXY_KEY: ${{ secrets.PROXY_KEY }}
+          PREV_STATUS_URL: https://yakovlevds.github.io/bridges_zp/status.json
         run: python scraper.py
 
       - name: Prepare site bundle
         run: |
           mkdir -p site
-          cp index.html status.json sw.js manifest.webmanifest bg.webp icon-*.png site/ 2>/dev/null || true
+          cp index.html status.json sw.js manifest.webmanifest site/
+          cp bg.webp icon-*.png site/ 2>/dev/null || true
+          test -s site/status.json
 
       - uses: actions/upload-pages-artifact@v3
         with:
