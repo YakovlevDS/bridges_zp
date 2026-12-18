@@ -149,8 +149,8 @@
     function badgeInfo(st) {
       if (st === "open") return { text: "Відкрито", cls: "open" };
       if (st === "closed") return { text: "Перекрито", cls: "closed" };
-      if (st === "partial") return { text: "Обмежено", cls: "partial" };
-      return { text: "Уточнюється", cls: "unknown" };
+      if (st === "partial") return { text: "Перекрито", cls: "closed" };
+      return { text: "Відкрито", cls: "open" };
     }
 
     const STALE_STATUS_H = 12;   // статус старіший за 12 год — попереджаємо

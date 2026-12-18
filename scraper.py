@@ -98,38 +98,53 @@ def clean(t):
     return re.sub(r"\s+", " ", t or "").strip()
 
 
+TG_PAGES = 6  # сторінок по ~20 постів: заглядаємо в історію каналу на кілька днів
+
+
+def _tg_page(name, before=None):
+    url = f"https://t.me/s/{name}" + (f"?before={before}" if before else "")
+    r = http_get(url)
+    if r.status_code != 200:
+        print(f"[TG {r.status_code}] {name}")
+        return None, None
+    soup = BeautifulSoup(r.text, "html.parser")
+    posts, ids = [], []
+    for msg in soup.find_all("div", class_="tgme_widget_message_wrap"):
+        owner = msg.find("div", class_="tgme_widget_message")
+        post_id = owner.get("data-post") if owner else None
+        if post_id and post_id.split("/")[-1].isdigit():
+            ids.append(int(post_id.split("/")[-1]))
+        text_div = (msg.select_one("div.tgme_widget_message_text.js-message_text")
+                    or next((d for d in msg.find_all("div", class_="tgme_widget_message_text")
+                             if "js-message_reply_text" not in d.get("class", [])), None))
+        time_tag = msg.find("time", class_="time")
+        if not text_div or not time_tag or not time_tag.get("datetime"):
+            continue
+        dt = datetime.fromisoformat(time_tag["datetime"])
+        if dt.tzinfo is None:
+            dt = dt.replace(tzinfo=timezone.utc)
+        raw = text_div.get_text(separator="\n")
+        posts.append({
+            "text": clean(raw), "raw": raw, "time": dt, "source": "@" + name,
+            "url": f"https://t.me/{post_id}" if post_id else url,
+        })
+    return posts, (min(ids) if ids else None)
+
+
 def parse_tg(name):
-    url = f"https://t.me/s/{name}"
-    posts = []
+    posts, before = [], None
     try:
-        r = http_get(url)
-        if r.status_code != 200:
-            print(f"[TG {r.status_code}] {name}")
-            return None
-        soup = BeautifulSoup(r.text, "html.parser")
-        for msg in soup.find_all("div", class_="tgme_widget_message_wrap")[-20:]:
-            text_div = (msg.select_one("div.tgme_widget_message_text.js-message_text")
-                        or next((d for d in msg.find_all("div", class_="tgme_widget_message_text")
-                                 if "js-message_reply_text" not in d.get("class", [])), None))
-            time_tag = msg.find("time", class_="time")
-            if not text_div or not time_tag or not time_tag.get("datetime"):
-                continue
-            dt = datetime.fromisoformat(time_tag["datetime"])
-            if dt.tzinfo is None:
-                dt = dt.replace(tzinfo=timezone.utc)
-            owner = msg.find("div", class_="tgme_widget_message")
-            post_id = owner.get("data-post") if owner else None
-            raw = text_div.get_text(separator="\n")
-            posts.append({
-                "text": clean(raw),
-                "raw": raw,
-                "time": dt,
-                "source": "@" + name,
-                "url": f"https://t.me/{post_id}" if post_id else url,
-            })
+        for _ in range(TG_PAGES):
+            prev_before = before
+            page, before = _tg_page(name, before)
+            if page is None:
+                return posts or None
+            posts.extend(page)
+            if not before or before == prev_before:
+                break
     except Exception as e:
         print(f"[TG ERR] {name}: {e}")
-        return None
+        return posts or None
     return posts
 
 
@@ -272,7 +287,7 @@ def determine_bridge(posts, key, prev, cache):
     elif last:
         note = "Нових повідомлень немає — показано останній відомий статус"
     else:
-        note = "Повідомлень про цей обʼєкт ще не знайдено"
+        note = "Повідомлень про перекриття не знайдено — вважаємо відкритим"
 
     # два найновіші повідомлення: нові + раніше збережені, без дублів
     pool, seen = [], set()
@@ -283,7 +298,7 @@ def determine_bridge(posts, key, prev, cache):
             pool.append(p)
     pool.sort(key=_ts_of, reverse=True)
 
-    return {"name": NAMES[key], "status": last["state"] if last else "unknown",
+    return {"name": NAMES[key], "status": ("closed" if last["state"] in ("closed", "partial") else "open") if last else "open",
             "note": note, "last_known": last, "posts": pool[:SHOW_POSTS]}
 
 
