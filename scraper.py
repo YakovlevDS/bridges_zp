@@ -6,7 +6,7 @@ import threading
 import time
 import xml.etree.ElementTree as ET
 from concurrent.futures import ThreadPoolExecutor
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from email.utils import parsedate_to_datetime
 from urllib.parse import urlparse
 from zoneinfo import ZoneInfo
@@ -48,6 +48,7 @@ WEB_FEEDS = [
 ]
 
 SHOW_POSTS = 2
+MAX_AGE_HOURS = 10
 SNIPPET_LEN = 220
 KYIV = ZoneInfo("Europe/Kyiv")
 HEADERS = {
@@ -322,9 +323,21 @@ def _ts_of(item):
     return (item or {}).get("ts") or ""
 
 
+def _fresh(ts, cutoff):
+    if not ts:
+        return False
+    try:
+        return datetime.fromisoformat(ts) >= cutoff
+    except ValueError:
+        return False
+
+
 def determine_bridge(posts, key, prev, cache):
+    cutoff = datetime.now(timezone.utc) - timedelta(hours=MAX_AGE_HOURS)
     signals = list()
     for p in posts:
+        if p["time"] < cutoff:
+            continue
         res = cache.setdefault(id(p), classify(p.get("raw") or p["text"]))
         hit = res.get(key)
         if not hit:
@@ -352,17 +365,21 @@ def determine_bridge(posts, key, prev, cache):
                 "source": old.get("source", ""),
                 "url": old.get("url", ""),
             }
+    if last and not _fresh(last.get("ts"), cutoff):
+        last = None
     if signals and (not last or not last.get("ts") or signals[0]["ts"] >= last["ts"]):
         last = signals[0]
         note = f"За останнім повідомленням ({last['time']})"
     elif last:
-        note = "Нових повідомлень немає — показано останній відомий статус"
+        note = f"Нових повідомлень немає — показано статус не старіший за {MAX_AGE_HOURS} год"
     else:
-        note = "Повідомлень про перекриття не знайдено — вважаємо відкритим"
+        note = f"За останні {MAX_AGE_HOURS} год повідомлень про перекриття немає — вважаємо відкритим"
 
     pool = list()
     seen = set()
     for p in signals + prev.get("posts", list()):
+        if not _fresh(p.get("ts"), cutoff):
+            continue
         k = (p.get("url"), (p.get("text") or "")[:50])
         if k not in seen:
             seen.add(k)
