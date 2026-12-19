@@ -1,7 +1,7 @@
 import os
 import sys
 import unittest
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 import scraper as S
@@ -72,41 +72,49 @@ class Classify(unittest.TestCase):
             self.assertEqual(states(t), {}, t)
 
 
+def _ago(hours):
+    return datetime.now(timezone.utc) - timedelta(hours=hours)
+
+
 class LastKnown(unittest.TestCase):
-    def test_status_persists_without_new_posts(self):
-        prev = {"last_known": {"state": "closed", "text": "t", "time": "18.12.2026 07:06",
-                               "ts": "2026-12-18T05:06:00+00:00", "source": "s", "url": "u"},
+    def test_fresh_status_persists_without_new_posts(self):
+        t = _ago(5)
+        prev = {"last_known": {"state": "closed", "text": "t", "time": "x",
+                               "ts": t.isoformat(), "source": "s", "url": "u"},
                 "posts": list()}
         r = S.determine_bridge(list(), "dniproges", prev, {})
         self.assertEqual(r["status"], "closed")
-        self.assertEqual(r["last_known"]["time"], "18.12.2026 07:06")
 
-    def test_partial_status_persists_in_determine_bridge(self):
-        prev = {
-            "last_known": {
-                "state": "partial",
-                "text": "Обмежено рух",
-                "time": "18.12.2026 10:00",
-                "ts": "2026-12-18T08:00:00+00:00",
-                "source": "@zaborzp",
-                "url": "https://t.me",
-            },
-            "posts": list(),
-        }
-        res = S.determine_bridge(list(), "cable_bridge", prev, {})
-        self.assertEqual(res["status"], "partial")
+    def test_partial_status_persists_when_fresh(self):
+        prev = {"last_known": {"state": "partial", "text": "Обмежено рух", "time": "x",
+                               "ts": _ago(8).isoformat(), "source": "@z", "url": "u"},
+                "posts": list()}
+        self.assertEqual(S.determine_bridge(list(), "cable_bridge", prev, {})["status"], "partial")
+
+    def test_status_older_than_10h_becomes_open(self):
+        prev = {"last_known": {"state": "closed", "text": "t", "time": "x",
+                               "ts": _ago(11).isoformat(), "source": "s", "url": "u"},
+                "posts": [{"state": "closed", "text": "t", "ts": _ago(11).isoformat(), "url": "u"}]}
+        r = S.determine_bridge(list(), "dniproges", prev, {})
+        self.assertEqual(r["status"], "open")
+        self.assertIsNone(r["last_known"])
+        self.assertEqual(r["posts"], list())
+
+    def test_old_post_is_ignored(self):
+        post = {"text": "Греблю перекрито.", "raw": "Греблю перекрито.", "source": "s", "url": "u",
+                "time": _ago(12)}
+        self.assertEqual(S.determine_bridge([post], "dniproges", dict(), {})["status"], "open")
 
     def test_newer_post_replaces(self):
-        prev = {"last_known": {"state": "closed", "ts": "2026-12-18T05:06:00+00:00"}, "posts": list()}
+        prev = {"last_known": {"state": "closed", "ts": _ago(6).isoformat()}, "posts": list()}
         post = {"text": "Греблю відкрито.", "raw": "Греблю відкрито.", "source": "s", "url": "u",
-                "time": datetime(2026, 12, 18, 9, 0, tzinfo=timezone.utc)}
-        r = S.determine_bridge([post], "dniproges", prev, {})
-        self.assertEqual(r["status"], "open")
+                "time": _ago(2)}
+        self.assertEqual(S.determine_bridge([post], "dniproges", prev, {})["status"], "open")
 
     def test_older_post_does_not_override(self):
-        prev = {"last_known": {"state": "closed", "ts": "2026-12-18T09:00:00+00:00"}, "posts": list()}
+        prev = {"last_known": {"state": "closed", "ts": _ago(2).isoformat()}, "posts": list()}
         post = {"text": "Греблю відкрито.", "raw": "Греблю відкрито.", "source": "s", "url": "u",
-                "time": datetime(2026, 12, 18, 5, 0, tzinfo=timezone.utc)}
+                "time": _ago(5)}
         self.assertEqual(S.determine_bridge([post], "dniproges", prev, {})["status"], "closed")
 
 
