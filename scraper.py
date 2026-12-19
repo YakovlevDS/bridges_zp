@@ -26,21 +26,25 @@ TG_CHANNELS = [
 ]
 
 WEB_FEEDS = [
-    "https://zabor.zp.ua",
-    "https://061.ua",
-    "https://inform.zp.ua",
-    "https://forpost.media",
-    "https://vgorode.ua",
-    "https://subbota.ua",
-    "https://actual.today",
-    "https://suspilne.media",
-    "https://depo.ua",
-    "https://tsn.ua",
-    "https://mig.com.ua",
-    "https://akzent.zp.ua",
-    "https://spravzhne.media",
-    "https://ria-m.tv",
-    "https://ukrinform.ua",
+    "https://zabor.zp.ua/feed/",
+    "https://061.ua/rss",
+    "https://inform.zp.ua/feed/",
+    "https://forpost.media/feed/",
+    "https://vgorode.ua/rss/",
+    "https://subbota.ua/feed/",
+    "https://actual.today/feed/",
+    "https://suspilne.media/rss/zaporizhzhia.rss",
+    "https://suspilne.media/rss/all.rss",
+    "https://depo.ua/rss/zp",
+    "https://tsn.ua/rss/full.rss",
+    "https://mig.com.ua/feed/",
+    "https://akzent.zp.ua/feed/",
+    "https://spravzhne.media/feed/",
+    "https://ria-m.tv/feed/",
+    "https://www.ukrinform.ua/rss/block-lastnews",
+    "https://news.google.com/rss/search?q=%D0%B3%D1%80%D0%B5%D0%B1%D0%BB%D1%8F+%D0%B7%D0%B0%D0%BF%D0%BE%D1%80%D1%96%D0%B6%D0%B6%D1%8F+%D0%BC%D1%96%D1%81%D1%82&hl=uk&gl=UA&ceid=UA:uk",
+    "https://news.google.com/rss/search?q=%D0%B0%D1%80%D0%BA%D0%BE%D0%B2%D0%B8%D0%B9+%D0%BC%D1%96%D1%81%D1%82+%D0%97%D0%B0%D0%BF%D0%BE%D1%80%D1%96%D0%B6%D0%B6%D1%8F&hl=uk&gl=UA&ceid=UA:uk",
+    "https://news.google.com/rss/search?q=%D0%B2%D0%B0%D0%BD%D1%82%D0%BE%D0%B2%D0%B8%D0%B9+%D0%BC%D1%96%D1%81%D1%82+%D0%97%D0%B0%D0%BF%D0%BE%D1%80%D1%96%D0%B6%D0%B6%D1%8F&hl=uk&gl=UA&ceid=UA:uk",
 ]
 
 SHOW_POSTS = 2
@@ -119,7 +123,7 @@ TG_PAGES = 3
 
 
 def _tg_page(name, before=None):
-    url = f"https://t.me{name}" + (f"?before={before}" if before else "")
+    url = f"https://t.me/s/{name}" + (f"?before={before}" if before else "")
     r = http_get(url)
     if r.status_code != 200:
         print(f"[TG {r.status_code}] {name}")
@@ -147,7 +151,7 @@ def _tg_page(name, before=None):
             "raw": raw,
             "time": dt,
             "source": "@" + name,
-            "url": f"https://t.me{post_id}" if post_id else url,
+            "url": f"https://t.me/{post_id}" if post_id else url,
         })
     return posts, (min(ids) if ids else None)
 
@@ -196,7 +200,8 @@ def parse_web(url):
             print(f"[WEB {r.status_code}] {host}")
             return None
         text = r.text or ""
-        if "<html" in text[:300].lower() and "<rss" not in text.lower() and "<feed" not in text.lower():
+        head = text[:2000].lower()
+        if "<html" in head and "<rss" not in head and "<feed" not in head:
             print(f"[WEB HTML] {host}")
             return None
         xml_text = re.sub(r"^\s*<\?xml[^>]*\?>", "", text)
@@ -219,7 +224,7 @@ def parse_web(url):
                     "url": clean(item.findtext("link")) or url,
                 })
         else:
-            ns = {"atom": "http://w3.org"}
+            ns = {"atom": "http://www.w3.org/2005/Atom"}
             entries = root.findall(".//atom:entry", ns)[:20] or root.findall(".//entry")[:20]
             for entry in entries:
                 pub = (entry.findtext("atom:updated", default="", namespaces=ns)
