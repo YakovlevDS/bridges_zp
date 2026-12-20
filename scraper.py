@@ -479,6 +479,7 @@ def main():
         return
 
     cache = dict()
+    no_data = ok == 0
     result = {
         "updated_at": now.strftime("%d.%m.%Y %H:%M"),
         "updated_ts": now.astimezone(timezone.utc).isoformat(),
@@ -493,8 +494,14 @@ def main():
             for k, _, _ in OBJECTS
         },
     }
+    if no_data:
+        result["warning"] = "Жодне джерело не відповіло — статуси невідомі"
+        for b in result["bridges"].values():
+            b["status"] = "unknown"
+            b["note"] = f"Джерела недоступні (перевірено {_fmt(now)})"
     with open("status.json", "w", encoding="utf-8") as f:
         json.dump(result, f, ensure_ascii=False, indent=2)
+    print(f"status.json written: sources {ok}/{total}")
 
 
 if __name__ == "__main__":

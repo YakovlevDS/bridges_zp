@@ -344,7 +344,7 @@
       return `${d} д ${h % 24} год тому`;
     }
 
-    function render(data) {
+    function render(data, errMsg) {
       const bridges = (data && data.bridges) || {};
       let openCnt = 0, partialCnt = 0, closedCnt = 0;
 
@@ -398,7 +398,10 @@
 
       const footer = document.getElementById("footerInfo");
       if (!data || !data.bridges) {
-        footer.textContent = "Файл status.json ще не сформовано через Actions";
+        warnBox.textContent = `Не вдалося завантажити status.json (${errMsg || "порожні дані"}). ` +
+          "Перевірте: Settings → Pages → Source = GitHub Actions та успішний запуск workflow.";
+        warnBox.style.display = "block";
+        footer.textContent = "Дані ще не отримано";
         return;
       }
 
@@ -425,7 +428,7 @@
             warning: lastData.warning || `Не вдалося оновити (${err.message}) — показано кеш`,
           });
         } else {
-          render(null);
+          render(null, err.message);
         }
       } finally {
         btn.disabled = false;
