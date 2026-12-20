@@ -260,6 +260,11 @@
     .btn-donate { background: linear-gradient(135deg, #059669, #10b981); }
     .btn-contact { background: linear-gradient(135deg, #7c3aed, #9333ea); }
 
+    .srcbox { font-size: 0.82rem; color: var(--muted); background: var(--card); border: 1px solid var(--card-border); border-radius: 14px; padding: 10px 14px; }
+    .srcbox summary { cursor: pointer; font-weight: 600; }
+    .src { display: flex; justify-content: space-between; gap: 8px; padding: 3px 0; border-top: 1px solid var(--card-border); margin-top: 3px; }
+    .src.bad { color: #f87171; }
+    .src.fresh { color: #34d399; }
     .footer {
       text-align: center;
       font-size: 0.82rem;
@@ -293,6 +298,11 @@
         <a class="btn-link btn-contact" href="mailto:yakovlev.ds@example.com">✉️ Зв'язок</a>
       </div>
     </div>
+
+    <details id="srcBox" class="srcbox" style="display:none">
+      <summary id="srcSummary"></summary>
+      <div id="srcList"></div>
+    </details>
 
     <div id="footerInfo" class="footer">Очікування даних...</div>
   </div>
@@ -405,11 +415,30 @@
         return;
       }
 
+      renderSources(data);
       const ok = data.sources_ok ?? 0;
       const total = data.sources_total ?? 0;
       const checkedLine = data.checked_at ? ` • Перевірено: ${esc(data.checked_at)}` : "";
       const latestLine = data.latest_post_at ? ` • Найновіший пост у джерелах: ${esc(data.latest_post_at)}` : "";
       footer.textContent = `Оновлено: ${esc(data.updated_at || "—")} • Джерел: ${ok}/${total}${checkedLine}${latestLine}`;
+    }
+
+    function renderSources(data) {
+      const box = document.getElementById("srcBox");
+      const list = Array.isArray(data.sources) ? data.sources : [];
+      if (!list.length) { box.style.display = "none"; return; }
+      const fresh = list.filter((s) => s.newest_ts && (Date.now() - new Date(s.newest_ts).getTime()) < 3600000).length;
+      const working = list.filter((s) => s.ok).length;
+      document.getElementById("srcSummary").textContent =
+        `Джерела: відповіли ${working}/${list.length}, свіжі (до 1 год): ${fresh}`;
+      document.getElementById("srcList").innerHTML = list.map((s) => {
+        const isFresh = s.newest_ts && (Date.now() - new Date(s.newest_ts).getTime()) < 3600000;
+        const cls = !s.ok ? "bad" : (isFresh ? "fresh" : "");
+        const info = !s.ok ? esc(s.error || "помилка")
+          : (s.newest ? `${esc(s.newest)} (${esc(ago(s.newest_ts))}) • ${s.posts} пост.` : "0 постів");
+        return `<div class="src ${cls}"><span>${esc(s.name)}</span><span>${info}</span></div>`;
+      }).join("");
+      box.style.display = "block";
     }
 
     async function loadStatus() {

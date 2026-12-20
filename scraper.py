@@ -8,7 +8,7 @@ import xml.etree.ElementTree as ET
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 from email.utils import parsedate_to_datetime
-from urllib.parse import urlparse
+from urllib.parse import urlparse, parse_qs
 from zoneinfo import ZoneInfo
 
 import requests
@@ -80,6 +80,8 @@ IGNORE = re.compile(r"\bбуде\b|\bбудуть\b|можуть|може бут
 SENT_SPLIT = re.compile(r"(?<=[.!?])\s+|\n+")
 CLAUSE_SPLIT = re.compile(r",\s*(?:а|але|проте|тоді як)\s+|;\s*|\s[—–-]\s|\sале\s")
 NEG_WINDOW = re.compile(r"(?:^|[\s,;(])не(?:\s+(?:було|буде|є|вже|зовсім|повністю))?\s*$")
+ERRORS = dict()
+STALE_HOURS = float(os.getenv("STALE_HOURS", "3"))
 RETRY_CODES = {408, 429, 500, 502, 503, 504}
 
 CLOSED = re.compile(r"перекрит|перекрив|перекрил|перекрыт|закрит|закрил|закрыт|"
@@ -127,6 +129,7 @@ def _tg_page(name, before=None):
     r = http_get(url)
     if r.status_code != 200:
         print(f"[TG {r.status_code}] {name}")
+        ERRORS[name] = f"HTTP {r.status_code}"
         return None, None
     soup = BeautifulSoup(r.text, "html.parser")
     posts = list()
@@ -172,6 +175,7 @@ def parse_tg(name):
                 break
     except Exception as e:
         print(f"[TG ERR] {name}: {e}")
+        ERRORS[name] = str(e)[:80]
         return posts or None
     return posts
 
@@ -198,11 +202,13 @@ def parse_web(url):
         r = http_get(url)
         if r.status_code != 200:
             print(f"[WEB {r.status_code}] {host}")
+            ERRORS[url] = f"HTTP {r.status_code}"
             return None
         text = r.text or ""
         head = text[:2000].lower()
         if "<html" in head and "<rss" not in head and "<feed" not in head:
             print(f"[WEB HTML] {host}")
+            ERRORS[url] = "не RSS (HTML)"
             return None
         xml_text = re.sub(r"^\s*<\?xml[^>]*\?>", "", text)
         root = ET.fromstring(xml_text.encode("utf-8"))
@@ -248,16 +254,48 @@ def parse_web(url):
                 })
     except Exception as e:
         print(f"[WEB ERR] {host}: {e}")
+        ERRORS[url] = str(e)[:80]
         return None
     return posts
+def _label(kind, a):
+    if kind == "tg":
+        return "@" + a
+    u = urlparse(a)
+    q = parse_qs(u.query).get("q")
+    return u.netloc + (f" (пошук: {q[0]})" if q else u.path)
+
+
+def _run_job(job):
+    fn, a = job
+    kind = "tg" if fn is parse_tg else "web"
+    try:
+        res = fn(a)
+    except Exception as e:
+        res = None
+        ERRORS[a] = str(e)[:80]
+    newest = max((p["time"] for p in res), default=None) if res else None
+    st = {
+        "name": _label(kind, a),
+        "kind": kind,
+        "ok": res is not None,
+        "posts": len(res or []),
+        "newest_ts": newest.astimezone(timezone.utc).isoformat() if newest else None,
+        "newest": _fmt(newest) if newest else None,
+        "error": ERRORS.get(a),
+    }
+    return res, st
+
+
 def fetch_all():
     tg_unique = list(dict.fromkeys(TG_CHANNELS))
     web_unique = list(dict.fromkeys(WEB_FEEDS))
     jobs = [(parse_tg, n) for n in tg_unique] + [(parse_web, u) for u in web_unique]
     all_posts = list()
+    stats = list()
     ok = 0
     with ThreadPoolExecutor(max_workers=10) as ex:
-        for res in [f.result() for f in [ex.submit(fn, a) for fn, a in jobs]]:
+        for res, st in [f.result() for f in [ex.submit(_run_job, j) for j in jobs]]:
+            stats.append(st)
             if res is not None:
                 ok += 1
                 all_posts.extend(res)
@@ -269,8 +307,9 @@ def fetch_all():
         if key not in seen:
             seen.add(key)
             unique.append(p)
+    stats.sort(key=lambda x: (x["newest_ts"] or "", x["ok"]), reverse=True)
     print(f"Sources OK: {ok}/{len(jobs)}, posts: {len(unique)}")
-    return unique, ok, len(jobs)
+    return unique, ok, len(jobs), stats
 
 
 def _state(clause):
@@ -411,6 +450,13 @@ def determine_bridge(posts, key, prev, cache, checked=None):
         if last and last.get("state") in ("open", "closed", "partial")
         else "open"
     )
+    if last and status in ("closed", "partial") and last.get("ts"):
+        now_utc = (checked or datetime.now(timezone.utc)).astimezone(timezone.utc)
+        age_h = (now_utc - datetime.fromisoformat(last["ts"])).total_seconds() / 3600
+        if age_h > STALE_HOURS:
+            status = "unknown"
+            note = (f"Свіжих повідомлень немає (понад {STALE_HOURS} год). "
+                    f"Останнє: {last['time']} — актуальність не підтверджена")
     return {
         "name": NAMES[key],
         "status": status,
@@ -459,7 +505,7 @@ def load_prev_payload():
 def main():
     prev_payload = load_prev_payload()
     prev = prev_payload.get("bridges", dict())
-    posts, ok, total = fetch_all()
+    posts, ok, total, stats = fetch_all()
     now = datetime.now(KYIV)
 
     if ok == 0 and prev:
@@ -470,6 +516,7 @@ def main():
             "checked_ts": now.astimezone(timezone.utc).isoformat(),
             "sources_ok": 0,
             "sources_total": total,
+            "sources": stats,
             "warning": "Усі джерела повернули помилку — збережено попередні статуси",
             "bridges": prev,
         }
@@ -489,6 +536,7 @@ def main():
         "latest_post_ts": posts[0]["time"].astimezone(timezone.utc).isoformat() if posts else None,
         "sources_ok": ok,
         "sources_total": total,
+        "sources": stats,
         "bridges": {
             k: determine_bridge(posts, k, prev.get(k, dict()), cache, now)
             for k, _, _ in OBJECTS
