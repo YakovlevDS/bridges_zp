@@ -83,13 +83,19 @@ class LastKnown(unittest.TestCase):
                                "ts": t.isoformat(), "source": "s", "url": "u"},
                 "posts": list()}
         r = S.determine_bridge(list(), "dniproges", prev, {})
-        self.assertEqual(r["status"], "closed")
+        self.assertEqual(r["status"], "unknown")  # старше STALE_HOURS
         self.assertEqual(r["last_known"]["time"], S._fmt(t))
         self.assertIn(S._fmt(t), r["note"])
 
+    def test_fresh_closed_persists_without_new_posts(self):
+        prev = {"last_known": {"state": "closed", "text": "t", "time": "x",
+                               "ts": _ago(1).isoformat(), "source": "s", "url": "u"},
+                "posts": list()}
+        self.assertEqual(S.determine_bridge(list(), "dniproges", prev, {})["status"], "closed")
+
     def test_partial_status_persists(self):
         prev = {"last_known": {"state": "partial", "text": "Обмежено рух", "time": "x",
-                               "ts": _ago(8).isoformat(), "source": "@z", "url": "u"},
+                               "ts": _ago(2).isoformat(), "source": "@z", "url": "u"},
                 "posts": list()}
         self.assertEqual(S.determine_bridge(list(), "cable_bridge", prev, {})["status"], "partial")
 
@@ -98,7 +104,7 @@ class LastKnown(unittest.TestCase):
         post = {"text": "Греблю перекрито.", "raw": "Греблю перекрито.", "source": "s", "url": "u",
                 "time": t}
         r = S.determine_bridge([post], "dniproges", dict(), {})
-        self.assertEqual(r["status"], "closed")
+        self.assertEqual(r["status"], "unknown")  # давнє перекриття не видаємо за актуальне
         self.assertIn(S._fmt(t), r["note"])
 
     def test_no_signals_default_open_with_check_time(self):
