@@ -77,33 +77,42 @@ def _ago(hours):
 
 
 class LastKnown(unittest.TestCase):
-    def test_fresh_status_persists_without_new_posts(self):
-        t = _ago(5)
+    def test_status_persists_without_new_posts(self):
+        t = _ago(30)
         prev = {"last_known": {"state": "closed", "text": "t", "time": "x",
                                "ts": t.isoformat(), "source": "s", "url": "u"},
                 "posts": list()}
         r = S.determine_bridge(list(), "dniproges", prev, {})
         self.assertEqual(r["status"], "closed")
+        self.assertEqual(r["last_known"]["time"], S._fmt(t))
+        self.assertIn(S._fmt(t), r["note"])
 
-    def test_partial_status_persists_when_fresh(self):
+    def test_partial_status_persists(self):
         prev = {"last_known": {"state": "partial", "text": "Обмежено рух", "time": "x",
                                "ts": _ago(8).isoformat(), "source": "@z", "url": "u"},
                 "posts": list()}
         self.assertEqual(S.determine_bridge(list(), "cable_bridge", prev, {})["status"], "partial")
 
-    def test_status_older_than_10h_becomes_open(self):
-        prev = {"last_known": {"state": "closed", "text": "t", "time": "x",
-                               "ts": _ago(11).isoformat(), "source": "s", "url": "u"},
-                "posts": [{"state": "closed", "text": "t", "ts": _ago(11).isoformat(), "url": "u"}]}
-        r = S.determine_bridge(list(), "dniproges", prev, {})
-        self.assertEqual(r["status"], "open")
-        self.assertIsNone(r["last_known"])
-        self.assertEqual(r["posts"], list())
-
-    def test_old_post_is_ignored(self):
+    def test_old_post_is_not_ignored(self):
+        t = _ago(48)
         post = {"text": "Греблю перекрито.", "raw": "Греблю перекрито.", "source": "s", "url": "u",
-                "time": _ago(12)}
-        self.assertEqual(S.determine_bridge([post], "dniproges", dict(), {})["status"], "open")
+                "time": t}
+        r = S.determine_bridge([post], "dniproges", dict(), {})
+        self.assertEqual(r["status"], "closed")
+        self.assertIn(S._fmt(t), r["note"])
+
+    def test_no_signals_default_open_with_check_time(self):
+        now = datetime.now(timezone.utc)
+        r = S.determine_bridge(list(), "dniproges", dict(), {}, now)
+        self.assertEqual(r["status"], "open")
+        self.assertIn(S._fmt(now), r["note"])
+
+    def test_mention_time_shown(self):
+        t = _ago(3)
+        post = {"text": "Про гребля ДніпроГЕС лише згадка", "raw": "Про гребля ДніпроГЕС лише згадка",
+                "source": "s", "url": "u", "time": t}
+        r = S.determine_bridge([post], "dniproges", dict(), {}, datetime.now(timezone.utc))
+        self.assertEqual(r["mention"]["time"], S._fmt(t))
 
     def test_newer_post_replaces(self):
         prev = {"last_known": {"state": "closed", "ts": _ago(6).isoformat()}, "posts": list()}
