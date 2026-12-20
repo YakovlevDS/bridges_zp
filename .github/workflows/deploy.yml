@@ -46,6 +46,16 @@ jobs:
           PREV_STATUS_URL: https://yakovlevds.github.io/bridges_zp/status.json
         run: python scraper.py
 
+      - name: Show result summary
+        run: |
+          python - <<'PY'
+          import json
+          d = json.load(open('status.json', encoding='utf-8'))
+          print('sources', d.get('sources_ok'), '/', d.get('sources_total'), '| latest post', d.get('latest_post_at'))
+          for k, b in d['bridges'].items():
+              print(k, b['status'], '|', b['note'][:80])
+          PY
+
       - name: Prepare site bundle
         run: |
           mkdir -p site
