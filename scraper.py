@@ -6,7 +6,7 @@ import threading
 import time
 import xml.etree.ElementTree as ET
 from concurrent.futures import ThreadPoolExecutor
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timezone
 from email.utils import parsedate_to_datetime
 from urllib.parse import urlparse
 from zoneinfo import ZoneInfo
@@ -48,7 +48,6 @@ WEB_FEEDS = [
 ]
 
 SHOW_POSTS = 2
-MAX_AGE_HOURS = 10
 SNIPPET_LEN = 220
 KYIV = ZoneInfo("Europe/Kyiv")
 HEADERS = {
@@ -323,21 +322,38 @@ def _ts_of(item):
     return (item or {}).get("ts") or ""
 
 
-def _fresh(ts, cutoff):
-    if not ts:
-        return False
-    try:
-        return datetime.fromisoformat(ts) >= cutoff
-    except ValueError:
-        return False
+def _time_of(item):
+    """Точний час повідомлення (Київ): беремо готовий рядок або рахуємо з ts."""
+    if not item:
+        return ""
+    ts = item.get("ts")
+    if ts:
+        try:
+            return _fmt(datetime.fromisoformat(ts))
+        except ValueError:
+            pass
+    return item.get("time") or ""
 
 
-def determine_bridge(posts, key, prev, cache):
-    cutoff = datetime.now(timezone.utc) - timedelta(hours=MAX_AGE_HOURS)
+def _mention(posts, key):
+    """Найновіша згадка об'єкта в джерелах (навіть без зрозумілого статусу)."""
+    for p in posts:
+        raw = p.get("raw") or p["text"]
+        low = raw.lower()
+        if any(r.search(low) for r in OBJ_RX[key]) or (
+                key in BRIDGE_KEYS and ALL_BRIDGES.search(low)):
+            return {
+                "time": _fmt(p["time"]),
+                "ts": p["time"].astimezone(timezone.utc).isoformat(),
+                "source": p["source"],
+                "url": p["url"],
+            }
+    return None
+
+
+def determine_bridge(posts, key, prev, cache, checked=None):
     signals = list()
     for p in posts:
-        if p["time"] < cutoff:
-            continue
         res = cache.setdefault(id(p), classify(p.get("raw") or p["text"]))
         hit = res.get(key)
         if not hit:
@@ -365,25 +381,29 @@ def determine_bridge(posts, key, prev, cache):
                 "source": old.get("source", ""),
                 "url": old.get("url", ""),
             }
-    if last and not _fresh(last.get("ts"), cutoff):
-        last = None
     if signals and (not last or not last.get("ts") or signals[0]["ts"] >= last["ts"]):
         last = signals[0]
-        note = f"За останнім повідомленням ({last['time']})"
-    elif last:
-        note = f"Нових повідомлень немає — показано статус не старіший за {MAX_AGE_HOURS} год"
+    if last:
+        last = dict(last, time=_time_of(last))
+
+    mention = _mention(posts, key)
+    if last:
+        note = f"Останнє повідомлення: {last['time']}"
     else:
-        note = f"За останні {MAX_AGE_HOURS} год повідомлень про перекриття немає — вважаємо відкритим"
+        checked_txt = f" (перевірено {_fmt(checked)})" if checked else ""
+        note = f"Повідомлень про перекриття в джерелах не знайдено — вважаємо відкритим{checked_txt}"
+        if mention:
+            note += f". Остання згадка: {mention['time']}"
 
     pool = list()
     seen = set()
     for p in signals + prev.get("posts", list()):
-        if not _fresh(p.get("ts"), cutoff):
+        if not p.get("ts"):
             continue
         k = (p.get("url"), (p.get("text") or "")[:50])
         if k not in seen:
             seen.add(k)
-            pool.append(p)
+            pool.append(dict(p, time=_time_of(p)))
     pool.sort(key=_ts_of, reverse=True)
 
     status = (
@@ -396,6 +416,7 @@ def determine_bridge(posts, key, prev, cache):
         "status": status,
         "note": note,
         "last_known": last,
+        "mention": mention,
         "posts": pool[:SHOW_POSTS],
     }
 
@@ -461,10 +482,14 @@ def main():
     result = {
         "updated_at": now.strftime("%d.%m.%Y %H:%M"),
         "updated_ts": now.astimezone(timezone.utc).isoformat(),
+        "checked_at": now.strftime("%d.%m.%Y %H:%M"),
+        "checked_ts": now.astimezone(timezone.utc).isoformat(),
+        "latest_post_at": _fmt(posts[0]["time"]) if posts else None,
+        "latest_post_ts": posts[0]["time"].astimezone(timezone.utc).isoformat() if posts else None,
         "sources_ok": ok,
         "sources_total": total,
         "bridges": {
-            k: determine_bridge(posts, k, prev.get(k, dict()), cache)
+            k: determine_bridge(posts, k, prev.get(k, dict()), cache, now)
             for k, _, _ in OBJECTS
         },
     }

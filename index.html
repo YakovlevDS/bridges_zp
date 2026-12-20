@@ -332,6 +332,18 @@
       }[m]));
     }
 
+    function ago(ts) {
+      if (!ts) return "";
+      const m = Math.floor((Date.now() - new Date(ts).getTime()) / 60000);
+      if (isNaN(m) || m < 0) return "";
+      if (m < 1) return "щойно";
+      if (m < 60) return `${m} хв тому`;
+      const h = Math.floor(m / 60);
+      if (h < 24) return `${h} год ${m % 60} хв тому`;
+      const d = Math.floor(h / 24);
+      return `${d} д ${h % 24} год тому`;
+    }
+
     function render(data) {
       const bridges = (data && data.bridges) || {};
       let openCnt = 0, partialCnt = 0, closedCnt = 0;
@@ -352,7 +364,7 @@
           <div class="post">
             <div>${esc(p.text || "")}</div>
             <div class="post-meta">
-              <span>${esc(p.source || "")} ${p.time ? "• " + esc(p.time) : ""}</span>
+              <span>${esc(p.source || "")} ${p.time ? "• " + esc(p.time) : ""}${ago(p.ts) ? " (" + ago(p.ts) + ")" : ""}</span>
               ${p.url ? `<a href="${esc(p.url)}" target="_blank" rel="noopener">Джерело</a>` : ""}
             </div>
           </div>
@@ -364,7 +376,7 @@
               <div class="bridge-name">${esc(b.name || fallbackName)}</div>
               <span class="badge ${status}">${STATUS_LABEL[status]}</span>
             </div>
-            <div class="note">${esc(b.note || "Очікує оновлення")}</div>
+            <div class="note">${esc(b.note || "Очікує оновлення")}${b.last_known && ago(b.last_known.ts) ? " (" + ago(b.last_known.ts) + ")" : (b.mention && ago(b.mention.ts) ? " (" + ago(b.mention.ts) + ")" : "")}</div>
             ${postsHtml ? `<div class="posts">${postsHtml}</div>` : ""}
           </div>
         `;
@@ -393,7 +405,8 @@
       const ok = data.sources_ok ?? 0;
       const total = data.sources_total ?? 0;
       const checkedLine = data.checked_at ? ` • Перевірено: ${esc(data.checked_at)}` : "";
-      footer.textContent = `Оновлено: ${esc(data.updated_at || "—")} • Джерел: ${ok}/${total}${checkedLine}`;
+      const latestLine = data.latest_post_at ? ` • Найновіший пост у джерелах: ${esc(data.latest_post_at)}` : "";
+      footer.textContent = `Оновлено: ${esc(data.updated_at || "—")} • Джерел: ${ok}/${total}${checkedLine}${latestLine}`;
     }
 
     async function loadStatus() {
